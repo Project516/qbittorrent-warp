@@ -76,22 +76,23 @@ namespace
     const QString WGCF_SHA256_ARM64 =
         u"710ab2d8ac145d81a4cf0c11bdb0e05914f77ae2a45f67b87e718d84b4cb7301"_s;
 
-    // wireproxy 1.1.3 - ISC - https://github.com/pufferffish/wireproxy
+    // wireproxy 1.1.3+e00074911d2e.p1 - ISC - https://github.com/pufferffish/wireproxy
+    // Fork build of an unreleased commit, see build_wireproxy.yaml.
     // For each architecture, the SHA-256 of the downloaded .tar.gz (verified
     // before unpacking) and of the single binary it holds (verified after
     // extraction, before execution).
     const QString WIREPROXY_URL_AMD64 =
-        u"https://github.com/pufferffish/wireproxy/releases/download/v1.1.3/wireproxy_linux_amd64.tar.gz"_s;
+        u"https://github.com/Project516/qbittorrent-warp/releases/download/wireproxy-v1.1.3-e00074911d2e-p1/wireproxy_linux_amd64.tar.gz"_s;
     const QString WIREPROXY_ARCHIVE_SHA256_AMD64 =
-        u"e88c1d090740373fc606c1bafd81d9a5eadc642cce5667616e20e9d7a444f51c"_s;
+        u"d1cbca8a5202eefc8b437151d681d7eac202b73eaeae7364693482c74d6ee640"_s;
     const QString WIREPROXY_BINARY_SHA256_AMD64 =
-        u"70ae5e52223dac7974af8d98a321f14a0e1689d2b14655ebc8dadfa1ec69466d"_s;
+        u"57b336629ab8ecd2ceef31676318411270f32969f436ff6aaae485df0b1bb628"_s;
     const QString WIREPROXY_URL_ARM64 =
-        u"https://github.com/pufferffish/wireproxy/releases/download/v1.1.3/wireproxy_linux_arm64.tar.gz"_s;
+        u"https://github.com/Project516/qbittorrent-warp/releases/download/wireproxy-v1.1.3-e00074911d2e-p1/wireproxy_linux_arm64.tar.gz"_s;
     const QString WIREPROXY_ARCHIVE_SHA256_ARM64 =
-        u"370e00bd2167960d1ecd1c3c1439715bbaa94a0a110a2040468670c9af6021b6"_s;
+        u"1e2c512f03701828f3ceb8652276ace03772f4aae638430bcc01ccbd52795d93"_s;
     const QString WIREPROXY_BINARY_SHA256_ARM64 =
-        u"5852e32671afb8918c39c59330b85f833c187ed41b6b1f683c90b6bfd320f3fa"_s;
+        u"9d84d7a090dd40dd3dddec54e80aa30c809b44643529eff67af5eed6501404c9"_s;
 
     // The pinned helper set for one CPU architecture.
     struct HelperPins

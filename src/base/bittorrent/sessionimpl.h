@@ -75,6 +75,11 @@ struct FileSearchResult;
 
 namespace BitTorrent
 {
+    namespace Warp
+    {
+        class BootstrapResolver;
+    }
+
     enum class MoveStorageMode;
     enum class MoveStorageContext;
 
@@ -836,6 +841,7 @@ namespace BitTorrent
 
         // WARP fork: kill-switch watchdog and current pause state.
         QTimer *m_warpWatchdog = nullptr;
+        Warp::BootstrapResolver *m_warpBootstrap = nullptr;
         bool m_warpPaused = false;
 
         bool m_isRestored = false;
