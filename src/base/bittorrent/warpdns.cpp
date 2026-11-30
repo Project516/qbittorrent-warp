@@ -96,12 +96,13 @@ namespace BitTorrent::Warp
 
             ++m_pending;
             QNetworkReply *reply = m_net->get(request);
-            connect(reply, &QNetworkReply::finished, this, [this, reply, port, generation]()
+            connect(reply, &QNetworkReply::finished, this, [this, reply, host, port, generation]()
             {
                 reply->deleteLater();
                 if (generation != m_generation)
                     return;
 
+                const qsizetype foundBefore = m_found.size();
                 const QJsonArray answers = QJsonDocument::fromJson(reply->readAll())
                     .object().value(u"Answer"_s).toArray();
                 for (const QJsonValue &answer : answers)
@@ -110,6 +111,10 @@ namespace BitTorrent::Warp
                     if (record.value(u"type"_s).toInt() == DNS_TYPE_A)
                         m_found.append(record.value(u"data"_s).toString() + u':' + port);
                 }
+                if (reply->error() != QNetworkReply::NoError)
+                    m_lastError = reply->errorString();
+                else if (m_found.size() == foundBefore)
+                    m_lastError = tr("no address for %1").arg(host);
 
                 --m_pending;
                 finishIfDone(generation);
@@ -129,9 +134,15 @@ namespace BitTorrent::Warp
         if ((generation != m_generation) || (m_pending > 0))
             return;
 
-        // Usually the tunnel is not up yet, so try again later.
+        // Usually the tunnel is not up yet, so try again later. Log once per outage.
         if (m_found.isEmpty() && !m_request.trimmed().isEmpty())
         {
+            if (!m_failureLogged)
+            {
+                LogMsg(tr("[WARP] Could not resolve the DHT bootstrap nodes through the tunnel (%1). Retrying every minute.")
+                    .arg(m_lastError), Log::WARNING);
+                m_failureLogged = true;
+            }
             QTimer::singleShot(RETRY_INTERVAL, this, [this, generation]()
             {
                 if (generation == m_generation)
@@ -140,6 +151,7 @@ namespace BitTorrent::Warp
             return;
         }
 
+        m_failureLogged = false;
         m_nodes = m_found.join(u',');
         if (!m_nodes.isEmpty())
             LogMsg(tr("[WARP] Resolved the DHT bootstrap nodes through the tunnel: %1").arg(m_nodes), Log::INFO);

@@ -55,6 +55,8 @@ namespace BitTorrent::Warp
         QString m_request;
         QStringList m_found;
         QString m_nodes;
+        QString m_lastError;
+        bool m_failureLogged = false;
         int m_pending = 0;
         int m_generation = 0;
     };
