@@ -68,7 +68,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ env.boost_path }}
-          key: boost-${{ runner.os }}-${{ matrix.libtorrent.boost_major_version }}.${{ matrix.libtorrent.boost_minor_version }}.${{ matrix.libtorrent.boost_patch_version }}
+          key: boost-${{ runner.os }}-${{ runner.arch }}-${{ matrix.libtorrent.boost_major_version }}.${{ matrix.libtorrent.boost_minor_version }}.${{ matrix.libtorrent.boost_patch_version }}
 
       - name: Install boost
         if: steps.boost-cache.outputs.cache-hit != 'true'
@@ -293,7 +293,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ env.boost_path }}
-          key: boost-${{ runner.os }}-1.77.0
+          key: boost-${{ runner.os }}-${{ runner.arch }}-1.77.0
 
       - name: Install boost
         if: steps.boost-cache.outputs.cache-hit != 'true'
