@@ -102,6 +102,5 @@ namespace BitTorrent::Warp
         QNetworkAccessManager *m_probeNet = nullptr;
         QNetworkReply *m_probeReply = nullptr;
         int m_probeFailures = 0;
-        int m_probeFailureLimit = 0;
     };
 }

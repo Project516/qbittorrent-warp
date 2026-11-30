@@ -451,8 +451,11 @@ void SearchPluginManager::applyProxySettings()
     {
         for (const QString &name : {HTTP_PROXY, HTTPS_PROXY, u"all_proxy"_s, u"HTTP_PROXY"_s, u"HTTPS_PROXY"_s, u"ALL_PROXY"_s})
             m_proxyEnv.remove(name);
-        m_proxyEnv.insert(SOCKS_PROXY, u"socks5h://%1:%2"_s
-            .arg(BitTorrent::Warp::socksHost(), QString::number(BitTorrent::Warp::socksPort())));
+        QUrl url;
+        url.setScheme(u"socks5h"_s);
+        url.setHost(BitTorrent::Warp::socksHost());
+        url.setPort(BitTorrent::Warp::socksPort());
+        m_proxyEnv.insert(SOCKS_PROXY, url.toString());
         return;
     }
 

@@ -3,7 +3,7 @@
 A fork of qBittorrent that sends all of its traffic through Cloudflare WARP. It
 ships as one portable AppImage that sets up its own tunnel on first run: no
 root, no system changes, no scripts. Two builds: the x86_64 desktop GUI, and the
-aarch64 headless `qbittorrent-nox` for the Raspberry Pi. The project overview is
+aarch64 headless `qbittorrent-nox` for ARM boards. The project overview is
 in [README.md](README.md); how the engine works is in
 [warp/README.md](warp/README.md).
 
@@ -18,7 +18,7 @@ in [README.md](README.md); how the engine works is in
   and start with a `// WARP fork:` comment, so upstream merges resolve quickly.
 - **Zero setup.** Everything lives in the `profile` folder beside the AppImage.
   New features keep that true.
-- **Runs on a Pi.** The headless build must stay light on CPU and memory.
+- **Lightweight.** Keep CPU and memory use low.
 
 ## Glossary
 

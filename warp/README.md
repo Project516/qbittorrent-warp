@@ -32,10 +32,9 @@ A watchdog pauses all BitTorrent traffic whenever the tunnel is unavailable
 nothing leaks around the tunnel.
 
 The engine also fetches `https://www.cloudflare.com/cdn-cgi/trace` through the
-tunnel every minute. When two fetches in a row get no HTTP response, it restarts
-wireproxy, because the SOCKS5 port stays open after the WireGuard session dies,
-for example when the network route changes. While restarts do not help, it
-waits longer between them, up to 16 minutes.
+tunnel every five minutes. When two fetches in a row get no HTTP response, it
+restarts wireproxy, because the SOCKS5 port stays open after the WireGuard
+session dies, for example when the network route changes.
 
 The fork-specific code is in `src/base/bittorrent/warpconfig.{h,cpp}`,
 `src/base/bittorrent/warpengine.{h,cpp}` and the hooks in
