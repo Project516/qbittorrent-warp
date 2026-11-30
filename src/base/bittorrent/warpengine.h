@@ -25,7 +25,10 @@
 
 #include "base/path.h"
 
+class QNetworkAccessManager;
+class QNetworkReply;
 class QProcess;
+class QTimer;
 
 namespace BitTorrent::Warp
 {
@@ -79,6 +82,7 @@ namespace BitTorrent::Warp
         bool ensureProfile();
         bool writeWireproxyConfig();
         void launchProxy();
+        void probeTunnel();
         bool runBlocking(const Path &program, const QStringList &args, int timeoutMs);
 
         const Path m_baseDir;
@@ -93,5 +97,11 @@ namespace BitTorrent::Warp
         QElapsedTimer m_proxyUptime;
         int m_restartCount = 0;
         bool m_stopping = false;
+
+        QTimer *m_probeTimer = nullptr;
+        QNetworkAccessManager *m_probeNet = nullptr;
+        QNetworkReply *m_probeReply = nullptr;
+        int m_probeFailures = 0;
+        int m_probeFailureLimit = 0;
     };
 }

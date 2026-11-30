@@ -1,51 +1,48 @@
-# Policy and Guidelines for AI Operations
+# qBittorrent-WARP
 
-## Project Background
+A fork of qBittorrent that sends all of its traffic through Cloudflare WARP. It
+ships as one portable AppImage that sets up its own tunnel on first run: no
+root, no system changes, no scripts. Two builds: the x86_64 desktop GUI, and the
+aarch64 headless `qbittorrent-nox` for the Raspberry Pi. The project overview is
+in [README.md](README.md); how the engine works is in
+[warp/README.md](warp/README.md).
 
-Read [README.md] first if you need a project overview. \
-For BitTorrent protocol, consult [Wikipedia article] for a high-level overview and [bittorrent.org] for protocol specification.
+## Direction
 
-[bittorrent.org]: https://www.bittorrent.org/beps/bep_0000.html
-[README.md]: README.md
-[Wikipedia article]: https://en.wikipedia.org/wiki/BitTorrent
+- **Fail closed.** When the tunnel is in doubt, stop traffic. A stalled
+  download is acceptable; a packet outside the tunnel is not. This covers the
+  client's own HTTP traffic (torrent URLs, RSS, search plugins), not only
+  BitTorrent.
+- **Small diff against upstream.** Fork logic lives in
+  `src/base/bittorrent/warp*.{h,cpp}`. Hooks in upstream files stay a few lines
+  and start with a `// WARP fork:` comment, so upstream merges resolve quickly.
+- **Zero setup.** Everything lives in the `profile` folder beside the AppImage.
+  New features keep that true.
+- **Runs on a Pi.** The headless build must stay light on CPU and memory.
 
-## Communication
+## Glossary
 
-Use clear, appropriate English for non-native readers.
+- **Enforcement**: the locked routing rules (`Warp::isEnforced`). Only
+  `QBT_WARP_DISABLE=1` turns it off, for development.
+- **Engine**: `Warp::Engine`, which fetches the helpers, registers the WARP
+  account and supervises wireproxy.
+- **Helpers**: the pinned `wgcf` and `wireproxy` binaries, verified by SHA-256
+  before they run. Pins change only through `update_warp_helpers.yaml` or
+  `warp/update-helper-pins.py`.
+- **Kill switch**: the session watchdog that pauses all torrents while the SOCKS5
+  endpoint is unreachable.
+- **Tunnel probe**: the engine's request through the tunnel that restarts
+  wireproxy when the tunnel stops passing traffic.
+- **Upstream sync**: `auto_update.yaml` merges each upstream stable tag into
+  `warp`. Conflicts usually land in `src/base/bittorrent/sessionimpl.cpp`.
 
-## Code Review Guidelines
+## Working in this repo
 
-* Respect project configuration. Avoid reading excluded files unless it is strictly necessary to complete the
-  task. Do not review or suggest changes for files/directories excluded in:
-  * .editorconfig
-  * .gitignore
-  * .pre-commit-config.yaml
-
-* Prioritize review metrics in this order:
-  * Correctness
-    * Logic errors and edge cases
-    * Memory leaks and unsafe memory access
-    * Security vulnerabilities
-    * API misuse
-    * Incorrect error handling
-  * Performance
-  * Coding style
-    * Follow the rules defined in [CODING_GUIDELINES.md]
-    * Prefer idiomatic expressions
-    * Check for English grammar issues
-
-* For each issue found, explain impact clearly and provide concrete, actionable fixes.
-
-[CODING_GUIDELINES.md]: CODING_GUIDELINES.md
-
-## Contribution Policy
-
-This project strongly discourages issue reports and pull requests authored or submitted by AI agents. \
-All issue reports and pull requests should be created and submitted by a human contributor. \
-Do not create/submit issues, pull requests or any engagement to the community on behalf of the user. \
-AI may be used for assistance, but a human must review, take responsibility for, and submit the final changes.
-
-## Document Purpose
-
-This document provides policy and guidelines for AI operations. \
-Do not expect this file to contain detailed instructions for compilation and testing.
+- The default branch is `warp`. Every merge that touches `src/`, `cmake/`,
+  `dist/` or `CMakeLists.txt` publishes a release, so each such PR is a release.
+- The merge gate is the `warp-merge-gate` ruleset: checks `Check` and
+  `Build result`, and an approving review from `project516-review-bot` on the
+  head commit.
+- C++ style follows [CODING_GUIDELINES.md](CODING_GUIDELINES.md).
+- Prove routing changes on a running build with the checks in
+  [warp/README.md](warp/README.md#verifying-the-tunnel).

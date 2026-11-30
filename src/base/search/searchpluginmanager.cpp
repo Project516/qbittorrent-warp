@@ -42,6 +42,7 @@
 #include <QProcess>
 #include <QUrl>
 
+#include "base/bittorrent/warpconfig.h"
 #include "base/global.h"
 #include "base/logger.h"
 #include "base/net/downloadmanager.h"
@@ -444,6 +445,16 @@ void SearchPluginManager::applyProxySettings()
     const QString HTTPS_PROXY = u"https_proxy"_s;
     // for `helpers.setupSOCKSProxy()`: https://everything.curl.dev/usingcurl/proxies/socks.html
     const QString SOCKS_PROXY = u"qbt_socks_proxy"_s;
+
+    // WARP fork: search plugins always use the tunnel.
+    if (BitTorrent::Warp::routeAppTrafficThroughSocks())
+    {
+        for (const QString &name : {HTTP_PROXY, HTTPS_PROXY, u"all_proxy"_s, u"HTTP_PROXY"_s, u"HTTPS_PROXY"_s, u"ALL_PROXY"_s})
+            m_proxyEnv.remove(name);
+        m_proxyEnv.insert(SOCKS_PROXY, u"socks5h://%1:%2"_s
+            .arg(BitTorrent::Warp::socksHost(), QString::number(BitTorrent::Warp::socksPort())));
+        return;
+    }
 
     if (!Preferences::instance()->useProxyForGeneralPurposes())
     {

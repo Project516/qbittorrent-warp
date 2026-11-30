@@ -38,6 +38,7 @@
 #include <QScrollBar>
 #include <QStyle>
 
+#include "base/bittorrent/warpconfig.h"
 #include "base/path.h"
 #include "base/profile.h"
 
@@ -52,6 +53,9 @@ HtmlBrowser::HtmlBrowser(QWidget *parent)
     m_diskCache->setMaximumCacheSize(50 * 1024 * 1024);
     qDebug() << "HtmlBrowser cache path:" << m_diskCache->cacheDirectory() << " max size:" << m_diskCache->maximumCacheSize() / 1024 / 1024 << "MB";
     m_netManager->setCache(m_diskCache);
+    // WARP fork: article images load through the tunnel too.
+    if (BitTorrent::Warp::routeAppTrafficThroughSocks())
+        m_netManager->setProxy(BitTorrent::Warp::socksProxy());
 
     connect(m_netManager, &QNetworkAccessManager::finished, this, &HtmlBrowser::resourceLoaded);
 }

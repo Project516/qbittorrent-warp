@@ -1,4 +1,4 @@
-# VERSION: 1.59
+# VERSION: 1.59.1
 
 # Author:
 #  Christophe DUMEZ (chris@qbittorrent.org)
@@ -66,6 +66,23 @@ def _getBrowserUserAgent() -> str:
 
 _headers: dict[str, str] = {'User-Agent': _getBrowserUserAgent()}
 _original_socket = socket.socket
+_original_create_connection = socket.create_connection
+
+
+def _create_connection_via_proxy(address: Any, timeout: Any = None, source_address: Any = None, *_args: Any, **_kwargs: Any) -> socket.socket:
+    # socket.create_connection() resolves the hostname locally before connecting,
+    # which would leak the lookup around the proxy.
+    sock = cast(socket.socket, socks.socksocket())
+    try:
+        if isinstance(timeout, (int, float)):
+            sock.settimeout(timeout)
+        if source_address:
+            sock.bind(source_address)
+        sock.connect(address)
+    except BaseException:
+        sock.close()
+        raise
+    return sock
 
 
 def enable_socks_proxy(enable: bool) -> None:
@@ -80,8 +97,11 @@ def enable_socks_proxy(enable: bool) -> None:
             elif (parts.scheme == "socks5") or (parts.scheme == "socks5h"):
                 socks.setdefaultproxy(socks.PROXY_TYPE_SOCKS5, parts.hostname, parts.port, resolveHostname, parts.username, parts.password)
                 socket.socket = cast(type[socket.socket], socks.socksocket)  # type: ignore[misc]
+            if resolveHostname:
+                socket.create_connection = _create_connection_via_proxy
     else:
         socket.socket = _original_socket  # type: ignore[misc]
+        socket.create_connection = _original_create_connection
 
 
 # This is only provided for backward compatibility, new code should not use it

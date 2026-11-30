@@ -62,6 +62,18 @@ namespace BitTorrent::Warp
         return (ok && (port > 0) && (port <= 65535)) ? port : DEFAULT_SOCKS_PORT;
     }
 
+    QNetworkProxy socksProxy()
+    {
+        QNetworkProxy proxy {QNetworkProxy::Socks5Proxy, socksHost(), static_cast<quint16>(socksPort())};
+        proxy.setCapabilities(proxy.capabilities() | QNetworkProxy::HostNameLookupCapability);
+        return proxy;
+    }
+
+    bool routeAppTrafficThroughSocks()
+    {
+        return isEnforced() && (mode() != Mode::Interface);
+    }
+
     Mode mode()
     {
         const QString value = qEnvironmentVariable("QBT_WARP_MODE").trimmed().toLower();

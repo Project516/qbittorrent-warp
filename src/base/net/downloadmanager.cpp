@@ -46,6 +46,7 @@
 #include <QTimer>
 #include <QUrl>
 
+#include "base/bittorrent/warpconfig.h"
 #include "base/global.h"
 #include "base/logger.h"
 #include "base/preferences.h"
@@ -316,7 +317,11 @@ void Net::DownloadManager::processWaitingJobs(const ServiceID &serviceID)
 
 void Net::DownloadManager::processRequest(DownloadHandlerImpl *downloadHandler)
 {
-    m_networkManager->setProxy((downloadHandler->useProxy() == true) ? m_proxy : QNetworkProxy(QNetworkProxy::NoProxy));
+    // WARP fork: never fetch torrents, feeds or plugins outside the tunnel.
+    if (BitTorrent::Warp::routeAppTrafficThroughSocks())
+        m_networkManager->setProxy(BitTorrent::Warp::socksProxy());
+    else
+        m_networkManager->setProxy((downloadHandler->useProxy() == true) ? m_proxy : QNetworkProxy(QNetworkProxy::NoProxy));
 
     const DownloadRequest downloadRequest = downloadHandler->downloadRequest();
     QNetworkRequest request {downloadRequest.url()};
