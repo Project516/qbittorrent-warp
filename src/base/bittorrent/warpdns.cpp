@@ -19,6 +19,7 @@
 
 #include "warpdns.h"
 
+#include <algorithm>
 #include <chrono>
 
 #include <QHostAddress>
@@ -31,6 +32,7 @@
 #include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
+#include <QVariant>
 
 #include "base/global.h"
 #include "base/logger.h"
@@ -42,7 +44,8 @@ namespace
 {
     const QString DOH_URL = u"https://cloudflare-dns.com/dns-query"_s;
     const int DOH_TIMEOUT_MS = 20000;
-    const auto RETRY_INTERVAL = 1min;
+    const auto MIN_RETRY_DELAY = 1min;
+    const auto MAX_RETRY_DELAY = 8min;
     const int DNS_TYPE_A = 1;
 
     bool isAddressLiteral(QString host)
@@ -111,10 +114,12 @@ namespace BitTorrent::Warp
                     if (record.value(u"type"_s).toInt() == DNS_TYPE_A)
                         m_found.append(record.value(u"data"_s).toString() + u':' + port);
                 }
+                const QVariant status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
+                const QString statusText = status.isValid() ? u" (HTTP %1)"_s.arg(status.toInt()) : QString();
                 if (reply->error() != QNetworkReply::NoError)
-                    m_lastError = reply->errorString();
+                    m_lastError = reply->errorString() + statusText;
                 else if (m_found.size() == foundBefore)
-                    m_lastError = tr("no address for %1").arg(host);
+                    m_lastError = tr("no address for %1").arg(host) + statusText;
 
                 --m_pending;
                 finishIfDone(generation);
@@ -139,19 +144,21 @@ namespace BitTorrent::Warp
         {
             if (!m_failureLogged)
             {
-                LogMsg(tr("[WARP] Could not resolve the DHT bootstrap nodes through the tunnel (%1). Retrying every minute.")
+                LogMsg(tr("[WARP] Could not resolve the DHT bootstrap nodes through the tunnel (%1). Retrying.")
                     .arg(m_lastError), Log::WARNING);
                 m_failureLogged = true;
             }
-            QTimer::singleShot(RETRY_INTERVAL, this, [this, generation]()
+            QTimer::singleShot(m_retryDelay, this, [this, generation]()
             {
                 if (generation == m_generation)
                     resolve(m_request);
             });
+            m_retryDelay = std::min((m_retryDelay * 2), std::chrono::milliseconds(MAX_RETRY_DELAY));
             return;
         }
 
         m_failureLogged = false;
+        m_retryDelay = MIN_RETRY_DELAY;
         m_nodes = m_found.join(u',');
         if (!m_nodes.isEmpty())
             LogMsg(tr("[WARP] Resolved the DHT bootstrap nodes through the tunnel: %1").arg(m_nodes), Log::INFO);
