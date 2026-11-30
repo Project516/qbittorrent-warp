@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <chrono>
 
+#include <QByteArray>
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -106,7 +107,8 @@ namespace BitTorrent::Warp
                     return;
 
                 const qsizetype foundBefore = m_found.size();
-                const QJsonArray answers = QJsonDocument::fromJson(reply->readAll())
+                const QByteArray body = reply->readAll();
+                const QJsonArray answers = QJsonDocument::fromJson(body)
                     .object().value(u"Answer"_s).toArray();
                 for (const QJsonValue &answer : answers)
                 {
@@ -115,7 +117,9 @@ namespace BitTorrent::Warp
                         m_found.append(record.value(u"data"_s).toString() + u':' + port);
                 }
                 const QVariant status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
-                const QString statusText = status.isValid() ? u" (HTTP %1)"_s.arg(status.toInt()) : QString();
+                QString statusText = status.isValid() ? u" (HTTP %1)"_s.arg(status.toInt()) : QString();
+                if (!body.isEmpty())
+                    statusText += u": "_s + QString::fromUtf8(body.left(120)).simplified();
                 if (reply->error() != QNetworkReply::NoError)
                     m_lastError = reply->errorString() + statusText;
                 else if (m_found.size() == foundBefore)
