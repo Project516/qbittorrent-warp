@@ -7,6 +7,8 @@
 set -euo pipefail
 
 files=(.github/workflows/ci_ubuntu.yaml .github/workflows/release.yaml)
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
 repos=(linuxdeploy/linuxdeploy linuxdeploy/linuxdeploy-plugin-qt
   linuxdeploy/linuxdeploy-plugin-appimage AppImage/type2-runtime)
 
@@ -21,8 +23,9 @@ for repo in "${repos[@]}"; do
 
   grep -ohP "github\.com/${repo}/releases/download/${current}/\K\S+" "${files[@]}" | sort -u |
   while read -r asset; do
-    new_sum="$(curl -fsSL --retry 5 --retry-all-errors \
-      "https://github.com/${repo}/releases/download/${latest}/${asset}" | sha256sum | cut -d' ' -f1)"
+    curl -fsSL --retry 5 --retry-all-errors -o "${work}/${asset}" \
+      "https://github.com/${repo}/releases/download/${latest}/${asset}"
+    new_sum="$(sha256sum "${work}/${asset}" | cut -d' ' -f1)"
     published="$(gh api "repos/${repo}/releases/tags/${latest}" \
       --jq ".assets[] | select(.name == \"${asset}\") | .digest // empty")"
     if [ -n "$published" ] && [ "$published" != "sha256:${new_sum}" ]; then

@@ -73,9 +73,10 @@ jobs:
           set -euo pipefail
 
           # Leave an open PR alone so a weekly force-push does not restart CI
-          # and the review.
+          # and the review, but make sure its auto-merge is armed.
           if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null || true)" = "OPEN" ]; then
-            echo "A pull request for the AppImage tools is already open; nothing to do."
+            echo "A pull request for the AppImage tools is already open."
+            warp/arm-automerge.sh "$BRANCH" squash
             exit 0
           fi
 
