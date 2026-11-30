@@ -76,23 +76,23 @@ namespace
     const QString WGCF_SHA256_ARM64 =
         u"710ab2d8ac145d81a4cf0c11bdb0e05914f77ae2a45f67b87e718d84b4cb7301"_s;
 
-    // wireproxy 1.1.3+e00074911d2e - ISC - https://github.com/pufferffish/wireproxy
+    // wireproxy 1.1.3+e00074911d2e.p1 - ISC - https://github.com/pufferffish/wireproxy
     // Fork build of an unreleased commit, see build_wireproxy.yaml.
     // For each architecture, the SHA-256 of the downloaded .tar.gz (verified
     // before unpacking) and of the single binary it holds (verified after
     // extraction, before execution).
     const QString WIREPROXY_URL_AMD64 =
-        u"https://github.com/Project516/qbittorrent-warp/releases/download/wireproxy-v1.1.3-e00074911d2e/wireproxy_linux_amd64.tar.gz"_s;
+        u"https://github.com/Project516/qbittorrent-warp/releases/download/wireproxy-v1.1.3-e00074911d2e-p1/wireproxy_linux_amd64.tar.gz"_s;
     const QString WIREPROXY_ARCHIVE_SHA256_AMD64 =
-        u"1c2fa269746bd58da8c685401a66554622db801998da625e1e0b82db4bec4de2"_s;
+        u"d1cbca8a5202eefc8b437151d681d7eac202b73eaeae7364693482c74d6ee640"_s;
     const QString WIREPROXY_BINARY_SHA256_AMD64 =
-        u"aae717f52307e831b289726eef3e3cd5b13b197ce602d7f7149f6dc4c49b77b5"_s;
+        u"57b336629ab8ecd2ceef31676318411270f32969f436ff6aaae485df0b1bb628"_s;
     const QString WIREPROXY_URL_ARM64 =
-        u"https://github.com/Project516/qbittorrent-warp/releases/download/wireproxy-v1.1.3-e00074911d2e/wireproxy_linux_arm64.tar.gz"_s;
+        u"https://github.com/Project516/qbittorrent-warp/releases/download/wireproxy-v1.1.3-e00074911d2e-p1/wireproxy_linux_arm64.tar.gz"_s;
     const QString WIREPROXY_ARCHIVE_SHA256_ARM64 =
-        u"239a6e62619b04eee5dde4c073966ff0725667209009e2f982bf35a17263cb9d"_s;
+        u"1e2c512f03701828f3ceb8652276ace03772f4aae638430bcc01ccbd52795d93"_s;
     const QString WIREPROXY_BINARY_SHA256_ARM64 =
-        u"7085b8a10f0ff249156c4c6bbcba7b07792d6a9ec39437c875daca7a1cafe6ea"_s;
+        u"9d84d7a090dd40dd3dddec54e80aa30c809b44643529eff67af5eed6501404c9"_s;
 
     // The pinned helper set for one CPU architecture.
     struct HelperPins

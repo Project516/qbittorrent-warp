@@ -57,17 +57,18 @@ wireproxy
 A userspace WireGuard client that exposes a local SOCKS5 proxy.
 
 * Project: <https://github.com/pufferffish/wireproxy>
-* Version: v1.1.3+e00074911d2e
+* Version: v1.1.3+e00074911d2e.p1
 * Source: upstream commit e00074911d2e8b23bac6b74703fa1a2b522cff2b, built
-  reproducibly by .github/workflows/build_wireproxy.yaml and published as the
-  fork prerelease wireproxy-v1.1.3-e00074911d2e. v1.1.3 lacks the UDP relay fix
-  that DHT and UDP trackers need; the next upstream release replaces this build.
+  reproducibly by .github/workflows/build_wireproxy.yaml with the patches in
+  warp/wireproxy-patches/, and published as the fork prerelease
+  wireproxy-v1.1.3-e00074911d2e-p1. v1.1.3 lacks the UDP relay fix that DHT and
+  UDP trackers need; the next upstream release replaces this build.
 * Asset (amd64):            wireproxy_linux_amd64.tar.gz
-* SHA-256 (amd64, archive): 1c2fa269746bd58da8c685401a66554622db801998da625e1e0b82db4bec4de2
-* SHA-256 (amd64, binary): aae717f52307e831b289726eef3e3cd5b13b197ce602d7f7149f6dc4c49b77b5
+* SHA-256 (amd64, archive): d1cbca8a5202eefc8b437151d681d7eac202b73eaeae7364693482c74d6ee640
+* SHA-256 (amd64, binary): 57b336629ab8ecd2ceef31676318411270f32969f436ff6aaae485df0b1bb628
 * Asset (arm64):            wireproxy_linux_arm64.tar.gz
-* SHA-256 (arm64, archive): 239a6e62619b04eee5dde4c073966ff0725667209009e2f982bf35a17263cb9d
-* SHA-256 (arm64, binary): 7085b8a10f0ff249156c4c6bbcba7b07792d6a9ec39437c875daca7a1cafe6ea
+* SHA-256 (arm64, archive): 1e2c512f03701828f3ceb8652276ace03772f4aae638430bcc01ccbd52795d93
+* SHA-256 (arm64, binary): 9d84d7a090dd40dd3dddec54e80aa30c809b44643529eff67af5eed6501404c9
 * License: ISC
 
 Copyright (c) 2026 Tsz Fung Wong <im@windtfw.com>
