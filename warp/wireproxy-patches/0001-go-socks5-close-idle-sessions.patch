@@ -1,0 +1,87 @@
+go-socks5 v0.1.3 (vendored by wireproxy): close sessions that would otherwise
+live forever. A CONNECT session waits at most 60 s for the second direction
+after the first one finished, and a UDP ASSOCIATE destination is dropped after
+60 s idle. A write error to one UDP destination no longer ends the association.
+
+--- a/vendor/github.com/things-go/go-socks5/handle.go
++++ b/vendor/github.com/things-go/go-socks5/handle.go
+@@ -8,6 +8,7 @@
+ 	"net"
+ 	"strings"
+ 	"sync"
++	"time"
+ 
+ 	"github.com/things-go/go-socks5/statute"
+ )
+@@ -116,6 +117,15 @@
+ 	return last(ctx, write, req)
+ }
+ 
++// halfCloseTimeout bounds how long a CONNECT session waits for the second
++// direction after the first one finished, so a peer that never closes its side
++// cannot hold the session and its buffers forever.
++const halfCloseTimeout = 60 * time.Second
++
++// udpIdleTimeout ends a UDP ASSOCIATE session to one destination after it has
++// been idle this long.
++const udpIdleTimeout = 60 * time.Second
++
+ // handleConnect is used to handle a connect command
+ func (sf *Server) handleConnect(ctx context.Context, writer io.Writer, request *Request) error {
+ 	// Attempt to connect
+@@ -164,6 +174,11 @@
+ 			// return from this function closes target (and conn).
+ 			return e
+ 		}
++		deadline := time.Now().Add(halfCloseTimeout)
++		target.SetDeadline(deadline) // nolint: errcheck
++		if conn, ok := writer.(interface{ SetDeadline(time.Time) error }); ok {
++			conn.SetDeadline(deadline) // nolint: errcheck
++		}
+ 	}
+ 	return nil
+ }
+@@ -273,16 +288,19 @@
+ 				sf.goFunc(func() {
+ 					bufPool := sf.bufferPool.Get()
+ 					defer func() {
++						conns.CompareAndDelete(connKey, targetNew)
+ 						targetNew.Close() // nolint: errcheck
+-						conns.Delete(connKey)
+ 						sf.bufferPool.Put(bufPool)
+ 					}()
+ 
+ 					for {
+ 						buf := bufPool[:cap(bufPool)]
++						targetNew.SetReadDeadline(time.Now().Add(udpIdleTimeout)) // nolint: errcheck
+ 						n, err := targetNew.Read(buf)
+ 						if err != nil {
+-							if errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) {
++							var netErr net.Error
++							if errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) ||
++								(errors.As(err, &netErr) && netErr.Timeout()) {
+ 								return
+ 							}
+ 							sf.logger.Errorf("read data from remote %s failed, %v", addrString(targetNew.RemoteAddr()), err)
+@@ -302,7 +320,7 @@
+ 				})
+ 				if _, err := targetNew.Write(pk.Data); err != nil {
+ 					sf.logger.Errorf("write data to remote server %s failed, %v", addrString(targetNew.RemoteAddr()), err)
+-					return
++					continue
+ 				}
+ 			} else {
+ 				conn, ok := target.(net.Conn)
+@@ -311,8 +329,11 @@
+ 					return
+ 				}
+ 				if _, err := conn.Write(pk.Data); err != nil {
++					// One failed destination (often closed by the idle timeout) must
++					// not end the association; the next datagram opens a new session.
+ 					sf.logger.Errorf("write data to remote server %s failed, %v", addrString(conn.RemoteAddr()), err)
+-					return
++					conns.CompareAndDelete(connKey, conn)
++					continue
+ 				}
+ 			}
+ 		}
