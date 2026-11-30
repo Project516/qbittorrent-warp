@@ -14,7 +14,7 @@ repos=(linuxdeploy/linuxdeploy linuxdeploy/linuxdeploy-plugin-qt
 
 for repo in "${repos[@]}"; do
   # Dated tags start with a digit; "continuous" and "old" are moving or legacy.
-  latest="$(gh api "repos/${repo}/releases?per_page=20" --jq '[.[].tag_name | select(test("^[0-9]"))][0] // empty')"
+  latest="$(gh api "repos/${repo}/releases?per_page=50" --jq '.[].tag_name | select(test("^[0-9]"))' | sort -V | tail -n 1)"
   [ -n "$latest" ] || { echo "no dated release for ${repo}" >&2; exit 1; }
 
   current="$(grep -ohP "github\.com/${repo}/releases/download/\K[^/]+" "${files[@]}" | sort -u)"
