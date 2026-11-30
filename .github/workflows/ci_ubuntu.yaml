@@ -63,11 +63,12 @@ jobs:
           ccache_options: |
             max_size=1G
 
+      # Same directories as the *_path env values; actions/cache rejects paths with "..".
       - name: Cache boost
         id: boost-cache
         uses: actions/cache@v6
         with:
-          path: ${{ env.boost_path }}
+          path: ${{ runner.workspace }}/boost
           key: boost-${{ runner.os }}-${{ runner.arch }}-${{ matrix.libtorrent.boost_major_version }}.${{ matrix.libtorrent.boost_minor_version }}.${{ matrix.libtorrent.boost_patch_version }}
 
       - name: Install boost
@@ -99,7 +100,7 @@ jobs:
         id: libtorrent-cache
         uses: actions/cache@v6
         with:
-          path: ${{ env.libtorrent_prefix }}
+          path: ${{ runner.workspace }}/libtorrent-install
           key: libtorrent-${{ runner.os }}-${{ runner.arch }}-${{ matrix.libtorrent.version }}-boost${{ matrix.libtorrent.boost_major_version }}.${{ matrix.libtorrent.boost_minor_version }}-v1
 
       - name: Install libtorrent
@@ -273,7 +274,7 @@ jobs:
         id: qt-cache
         uses: actions/cache@v6
         with:
-          path: ${{ env.qt_path }}
+          path: ${{ runner.workspace }}/Qt
           key: qt-${{ runner.os }}-${{ runner.arch }}-${{ env.qt_version }}-icu-qtbase-qtdeclarative-qttools
 
       # Same archives as the release job: lupdate needs qtdeclarative at build time.
@@ -292,7 +293,7 @@ jobs:
         id: boost-cache
         uses: actions/cache@v6
         with:
-          path: ${{ env.boost_path }}
+          path: ${{ runner.workspace }}/boost
           key: boost-${{ runner.os }}-${{ runner.arch }}-1.77.0
 
       - name: Install boost
@@ -316,7 +317,7 @@ jobs:
         id: libtorrent-cache
         uses: actions/cache@v6
         with:
-          path: ${{ env.libtorrent_prefix }}
+          path: ${{ runner.workspace }}/libtorrent-install
           key: libtorrent-${{ runner.os }}-${{ runner.arch }}-${{ env.libtorrent_version }}-boost1.77-v1
 
       - name: Install libtorrent
