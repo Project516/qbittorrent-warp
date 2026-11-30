@@ -1,7 +1,8 @@
 go-socks5 v0.1.3 (vendored by wireproxy): close sessions that would otherwise
 live forever. A CONNECT session waits at most 60 s for the second direction
-after the first one finished, and a UDP ASSOCIATE destination is dropped after
-60 s idle. A write error to one UDP destination no longer ends the association.
+after the first one finished. A UDP ASSOCIATE destination is dropped after 60 s
+without a reply; the next datagram to it opens a new session. A write error to
+one UDP destination closes only that session, not the whole association.
 
 --- a/vendor/github.com/things-go/go-socks5/handle.go
 +++ b/vendor/github.com/things-go/go-socks5/handle.go
@@ -22,8 +23,8 @@ after the first one finished, and a UDP ASSOCIATE destination is dropped after
 +// cannot hold the session and its buffers forever.
 +const halfCloseTimeout = 60 * time.Second
 +
-+// udpIdleTimeout ends a UDP ASSOCIATE session to one destination after it has
-+// been idle this long.
++// udpIdleTimeout ends a UDP ASSOCIATE session to one destination after this
++// long without a reply from it.
 +const udpIdleTimeout = 60 * time.Second
 +
  // handleConnect is used to handle a connect command
@@ -72,7 +73,7 @@ after the first one finished, and a UDP ASSOCIATE destination is dropped after
  				}
  			} else {
  				conn, ok := target.(net.Conn)
-@@ -311,8 +329,11 @@
+@@ -311,8 +329,12 @@
  					return
  				}
  				if _, err := conn.Write(pk.Data); err != nil {
@@ -81,6 +82,7 @@ after the first one finished, and a UDP ASSOCIATE destination is dropped after
  					sf.logger.Errorf("write data to remote server %s failed, %v", addrString(conn.RemoteAddr()), err)
 -					return
 +					conns.CompareAndDelete(connKey, conn)
++					conn.Close() // nolint: errcheck
 +					continue
  				}
  			}
