@@ -245,6 +245,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
+      actions: write
 
     env:
       boost_path: "${{ github.workspace }}/../boost"
@@ -275,9 +276,9 @@ jobs:
           ccache_options: |
             max_size=1G
 
-      - name: Cache Qt
+      - name: Restore Qt
         id: qt-cache
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.workspace }}/Qt
           key: qt-${{ runner.os }}-${{ runner.arch }}-${{ env.qt_version }}-icu-qtbase-qtdeclarative-qttools
@@ -290,6 +291,14 @@ jobs:
           python3 -m aqt install-qt linux_arm64 desktop "${qt_version}" linux_gcc_arm64 \
             --outputdir "${qt_path}" \
             --archives icu qtbase qtdeclarative qttools
+
+      # Saved now, because packaging later deletes SQL driver plugins from this tree.
+      - name: Save Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.workspace }}/Qt
+          key: ${{ steps.qt-cache.outputs.cache-primary-key }}
 
       - name: Add Qt to the path
         run: echo "${qt_path}/${qt_version}/gcc_arm64/bin" >> "$GITHUB_PATH"
