@@ -198,13 +198,18 @@ jobs:
           curl \
             -L \
             -Z \
+            --fail \
+            --retry 5 \
+            --retry-all-errors \
             -O https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage \
             -O https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage \
-            -O https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-x86_64.AppImage
+            -O https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-x86_64.AppImage \
+            -O https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
           printf '%s\n' \
             "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy-x86_64.AppImage" \
             "15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724  linuxdeploy-plugin-qt-x86_64.AppImage" \
             "992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3  linuxdeploy-plugin-appimage-x86_64.AppImage" \
+            "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime-x86_64" \
             | sha256sum -c -
           chmod +x \
             linuxdeploy-x86_64.AppImage \
@@ -228,6 +233,7 @@ jobs:
           mkdir -p qbittorrent/apprun-hooks
           rm -f qbittorrent/apprun-hooks/*
           cp .github/workflows/helper/appimage/export_vars.sh qbittorrent/apprun-hooks/export_vars.sh
+          LDAI_RUNTIME_FILE="${PWD}/runtime-x86_64" \
           NO_APPSTREAM=1 \
             OUTPUT=upload/qbittorrent-CI_Ubuntu_x86_64.AppImage \
             ./linuxdeploy-x86_64.AppImage --appdir qbittorrent --output appimage
@@ -381,13 +387,18 @@ jobs:
           curl \
             -L \
             -Z \
+            --fail \
+            --retry 5 \
+            --retry-all-errors \
             -O https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-aarch64.AppImage \
             -O https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-aarch64.AppImage \
-            -O https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-aarch64.AppImage
+            -O https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-aarch64.AppImage \
+            -O https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64
           printf '%s\n' \
             "620095110d693282b8ebeb244a95b5e911cf8f65f76c88b4b47d16ae6346fcff  linuxdeploy-aarch64.AppImage" \
             "bf1c24aff6d749b5cf423afad6f15abd4440f81dec1aab95706b25f6667cdcf1  linuxdeploy-plugin-qt-aarch64.AppImage" \
             "83c292149274965a865dcd44c135cfca8ba28c6b7de3eb628d4b8b5f248af17c  linuxdeploy-plugin-appimage-aarch64.AppImage" \
+            "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444  runtime-aarch64" \
             | sha256sum -c -
           chmod +x \
             linuxdeploy-aarch64.AppImage \
@@ -412,6 +423,7 @@ jobs:
           rm -f qbittorrent/apprun-hooks/*
           cp .github/workflows/helper/appimage/export_vars.sh qbittorrent/apprun-hooks/export_vars.sh
           mkdir upload
+          LDAI_RUNTIME_FILE="${PWD}/runtime-aarch64" \
           NO_APPSTREAM=1 \
             ARCH=aarch64 \
             OUTPUT=upload/qbittorrent-CI_Ubuntu_aarch64.AppImage \

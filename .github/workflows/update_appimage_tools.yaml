@@ -1,0 +1,100 @@
+name: Update AppImage tools
+
+# Keeps the AppImage packaging tools pinned in ci_ubuntu.yaml and release.yaml
+# (linuxdeploy, its Qt and AppImage plugins, the AppImage type2 runtime) on the
+# newest dated release of each. Once a week it runs
+# warp/update-appimage-tools.sh, which rewrites the URLs and SHA-256 sums, opens
+# a pull request and arms auto-merge. The PR's CI packages both architectures
+# with the new tools before anything merges.
+#
+# The PR is pushed and opened with the AUTOUPDATE_TOKEN personal access token,
+# because it edits workflow files and must start CI; the built-in token can do
+# neither.
+
+on:
+  schedule:
+    - cron: "0 8 * * 1"   # Mondays at 08:00 UTC (02:00 CST, 03:00 CDT)
+  workflow_dispatch:
+
+permissions:
+  contents: read # the PAT does all writes
+
+concurrency:
+  group: update-appimage-tools
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Bump the pinned tools
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: update-appimage-tools
+
+    steps:
+      - name: Require AUTOUPDATE_TOKEN
+        env:
+          AUTOUPDATE_TOKEN: ${{ secrets.AUTOUPDATE_TOKEN }}
+        run: |
+          [ -n "$AUTOUPDATE_TOKEN" ] || { echo "::error::The AUTOUPDATE_TOKEN secret is not set."; exit 1; }
+
+      - name: Checkout the warp branch
+        uses: actions/checkout@v7
+        with:
+          ref: warp
+          persist-credentials: false
+
+      - name: Rewrite the pins
+        id: bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          changes="$(warp/update-appimage-tools.sh)"
+          if git diff --quiet; then
+            echo "Every AppImage tool is already on its newest dated release."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$changes"
+          {
+            echo "changed=true"
+            echo "summary<<SUMMARY"
+            echo "$changes"
+            echo "SUMMARY"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Open a pull request and arm auto-merge
+        if: ${{ steps.bump.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.AUTOUPDATE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SUMMARY: ${{ steps.bump.outputs.summary }}
+        run: |
+          set -euo pipefail
+
+          # Leave an open PR alone so a weekly force-push does not restart CI
+          # and the review, but make sure its auto-merge is armed.
+          if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null || true)" = "OPEN" ]; then
+            echo "A pull request for the AppImage tools is already open."
+            warp/arm-automerge.sh "$BRANCH" squash
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git commit -am "Update the pinned AppImage tools"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" "$BRANCH"
+
+          body="$(mktemp)"
+          {
+            echo "Automated bump of the AppImage packaging tools to their newest dated releases:"
+            echo
+            while read -r line; do echo "* ${line}"; done <<<"$SUMMARY"
+            echo
+            echo "The checksums were computed from the downloads and checked against GitHub's published digests where the release has them. CI packages both architectures with the new tools; auto-merge is armed."
+          } > "$body"
+          gh pr create --base warp --head "$BRANCH" \
+            --title "Update the pinned AppImage tools" --body-file "$body"
+
+          warp/arm-automerge.sh "$BRANCH" squash
