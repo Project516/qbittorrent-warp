@@ -1,0 +1,149 @@
+name: Build wireproxy
+
+# Builds wireproxy from a pinned upstream commit, for when the fork needs a fix
+# that upstream has not released yet. The build is reproducible (pinned Go,
+# -trimpath, no VCS stamp, fixed tar metadata), so anyone can rebuild the commit
+# and compare checksums. A manual run on warp publishes the result as a
+# prerelease whose assets match upstream's names and layout; warpengine.cpp pins
+# them by SHA-256 like any other helper. Pull requests only build.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/build_wireproxy.yaml'
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full upstream commit SHA to build
+        required: true
+      base:
+        description: Latest upstream release the commit is based on, without the leading v
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: build-wireproxy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Used by pull request runs, which have no inputs.
+  default_commit: e00074911d2e8b23bac6b74703fa1a2b522cff2b
+  default_base: 1.1.3
+  go_version: 1.26.11
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read  # checkout
+    outputs:
+      commit: ${{ steps.meta.outputs.commit }}
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+
+    steps:
+      - name: Resolve the commit and version
+        id: meta
+        env:
+          COMMIT: ${{ inputs.commit || env.default_commit }}
+          BASE: ${{ inputs.base || env.default_base }}
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::commit must be a full SHA"; exit 1; }
+          [[ "$BASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad base version"; exit 1; }
+          short="${COMMIT:0:12}"
+          {
+            echo "commit=${COMMIT}"
+            echo "version=${BASE}+${short}"
+            echo "tag=wireproxy-v${BASE}-${short}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout wireproxy
+        uses: actions/checkout@v7
+        with:
+          repository: windtf/wireproxy
+          ref: ${{ steps.meta.outputs.commit }}
+          path: wireproxy
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.go_version }}
+          cache: false
+
+      - name: Build
+        working-directory: wireproxy
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          export CGO_ENABLED=0 GOTOOLCHAIN=local
+          mkdir -p "${RUNNER_TEMP}/out"
+          for arch in amd64 arm64; do
+            GOOS=linux GOARCH="$arch" go build -trimpath -buildvcs=false \
+              -ldflags "-s -w -buildid= -X 'main.version=${VERSION}'" \
+              -o "${RUNNER_TEMP}/stage/wireproxy" ./cmd/wireproxy
+            tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 --mode=0755 \
+              -C "${RUNNER_TEMP}/stage" -cf - wireproxy \
+              | gzip -n -9 > "${RUNNER_TEMP}/out/wireproxy_linux_${arch}.tar.gz"
+            echo "${arch} binary: $(sha256sum "${RUNNER_TEMP}/stage/wireproxy" | cut -d' ' -f1)"
+            rm "${RUNNER_TEMP}/stage/wireproxy"
+          done
+          cd "${RUNNER_TEMP}/out"
+          sha256sum wireproxy_linux_*.tar.gz > checksums.txt
+          cat checksums.txt
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          tar -xzf "${RUNNER_TEMP}/out/wireproxy_linux_amd64.tar.gz" -C "${RUNNER_TEMP}" wireproxy
+          "${RUNNER_TEMP}/wireproxy" --version
+
+      - name: Upload the build
+        uses: actions/upload-artifact@v7
+        with:
+          name: wireproxy-${{ steps.meta.outputs.version }}
+          path: ${{ runner.temp }}/out
+
+  publish:
+    name: Publish the prerelease
+    needs: build
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/warp' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # create the release
+    steps:
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: wireproxy-${{ needs.build.outputs.version }}
+          path: out
+
+      # A prerelease, so releases/latest and the in-app update check skip it.
+      # An existing tag is never overwritten: its checksums are pinned in the source.
+      - name: Create the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          # A release always has its tag, so the tag alone decides. Publish only
+          # on a clear 404, not when the lookup fails for another reason.
+          if out="$(gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" 2>&1)"; then
+            echo "::error::${TAG} already exists"
+            exit 1
+          elif [[ "$out" != *"(HTTP 404)"* ]]; then
+            echo "::error::could not check for ${TAG}: ${out}"
+            exit 1
+          fi
+          gh release create "$TAG" out/* \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "wireproxy ${VERSION} (fork build)" \
+            --notes "wireproxy built by build_wireproxy.yaml from upstream commit windtf/wireproxy@${COMMIT}, which is not in an upstream release yet. The WARP engine pins these assets by SHA-256. This is not a qBittorrent-WARP release."
