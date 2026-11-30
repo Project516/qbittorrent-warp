@@ -47,7 +47,11 @@ commit="$(gh api "repos/${upstream}/releases/tags/continuous" --jq .target_commi
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "unexpected continuous target: ${commit}" >&2; exit 1; }
 tag="appimage-runtime-${commit:0:12}"
 current="$(grep -ohP "github\.com/${mirror_repo}/releases/download/\Kappimage-runtime-[0-9a-f]+" "${files[@]}" | sort -u || true)"
-[ "$current" = "$tag" ] && exit 0
+# Done only when every runtime URL points at this mirror, so a run that stopped
+# halfway through the rewrite is finished by the next one.
+all_pins="$(grep -ohP "https://github\.com/\S+/runtime-(x86_64|aarch64)\b" "${files[@]}" | sort -u)"
+[ "$all_pins" = "$(printf 'https://github.com/%s/releases/download/%s/runtime-%s\n' \
+  "$mirror_repo" "$tag" aarch64 "$mirror_repo" "$tag" x86_64)" ] && exit 0
 
 for arch in x86_64 aarch64; do
   asset="runtime-${arch}"
@@ -60,6 +64,11 @@ done
 # A rebuild between the lookup and the downloads would mix two builds.
 [ "$(gh api "repos/${upstream}/releases/tags/continuous" --jq .target_commitish)" = "$commit" ] \
   || { echo "continuous moved during the download; run again" >&2; exit 1; }
+
+# An interrupted "gh release create" leaves an unpublished draft; start over.
+if [ "$(gh release view "$tag" -R "$mirror_repo" --json isDraft --jq .isDraft 2>/dev/null)" = "true" ]; then
+  gh release delete "$tag" -R "$mirror_repo" --yes
+fi
 
 if gh release view "$tag" -R "$mirror_repo" >/dev/null 2>&1; then
   # Reuse an earlier mirror of the same commit only if it holds the same bytes.
