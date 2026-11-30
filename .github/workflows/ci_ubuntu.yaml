@@ -40,6 +40,7 @@ jobs:
       boost_path: "${{ github.workspace }}/../boost"
       harden_flags: "-D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS"
       libtorrent_path: "${{ github.workspace }}/../libtorrent"
+      libtorrent_prefix: "${{ github.workspace }}/../libtorrent-install"
 
     steps:
       - name: Checkout repository
@@ -62,7 +63,16 @@ jobs:
           ccache_options: |
             max_size=1G
 
+      # Same directories as the *_path env values; actions/cache rejects paths with "..".
+      - name: Cache boost
+        id: boost-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.workspace }}/boost
+          key: boost-${{ runner.os }}-${{ runner.arch }}-${{ matrix.libtorrent.boost_major_version }}.${{ matrix.libtorrent.boost_minor_version }}.${{ matrix.libtorrent.boost_patch_version }}
+
       - name: Install boost
+        if: steps.boost-cache.outputs.cache-hit != 'true'
         run: |
           boost_url="https://archives.boost.io/release/${{ matrix.libtorrent.boost_major_version }}.${{ matrix.libtorrent.boost_minor_version }}.${{ matrix.libtorrent.boost_patch_version }}/source/boost_${{ matrix.libtorrent.boost_major_version }}_${{ matrix.libtorrent.boost_minor_version }}_${{ matrix.libtorrent.boost_patch_version }}.tar.gz"
           boost_url2="https://sourceforge.net/projects/boost/files/boost/${{ matrix.libtorrent.boost_major_version }}.${{ matrix.libtorrent.boost_minor_version }}.${{ matrix.libtorrent.boost_patch_version }}/boost_${{ matrix.libtorrent.boost_major_version }}_${{ matrix.libtorrent.boost_minor_version }}_${{ matrix.libtorrent.boost_patch_version }}.tar.gz"
@@ -86,7 +96,15 @@ jobs:
           modules: qtimageformats
           cache: true
 
+      - name: Cache libtorrent
+        id: libtorrent-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.workspace }}/libtorrent-install
+          key: libtorrent-${{ runner.os }}-${{ runner.arch }}-${{ matrix.libtorrent.version }}-boost${{ matrix.libtorrent.boost_major_version }}.${{ matrix.libtorrent.boost_minor_version }}-v1
+
       - name: Install libtorrent
+        if: steps.libtorrent-cache.outputs.cache-hit != 'true'
         run: |
           git clone \
             --branch v${{ matrix.libtorrent.version }} \
@@ -105,10 +123,11 @@ jobs:
             -DCMAKE_CXX_STANDARD=20 \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DBOOST_ROOT="${{ env.boost_path }}/lib/cmake" \
+            -DCMAKE_INSTALL_PREFIX="${{ env.libtorrent_prefix }}" \
             -Ddeprecated-functions=OFF \
             ${{ matrix.libtorrent.libt_build_flags }}
           cmake --build build
-          sudo cmake --install build
+          cmake --install build
 
       # to avoid scanning 3rdparty codebases, initialize it just before building qbt
       - name: Initialize CodeQL
@@ -129,6 +148,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DBOOST_ROOT="${{ env.boost_path }}/lib/cmake" \
+            -DCMAKE_PREFIX_PATH="${{ env.libtorrent_prefix }}" \
             -DCMAKE_INSTALL_PREFIX="/usr" \
             -DTESTING=ON \
             -DVERBOSE_CONFIGURE=ON \
@@ -172,17 +192,20 @@ jobs:
           mkdir upload
           mkdir upload/cmake
           cp build/compile_commands.json upload/cmake
-          mkdir upload/cmake/libtorrent
-          cp ${{ env.libtorrent_path }}/build/compile_commands.json upload/cmake/libtorrent
 
       - name: Install AppImage
         run: |
           curl \
             -L \
             -Z \
-            -O https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage \
-            -O https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage \
-            -O https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
+            -O https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage \
+            -O https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage \
+            -O https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-x86_64.AppImage
+          printf '%s\n' \
+            "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy-x86_64.AppImage" \
+            "15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724  linuxdeploy-plugin-qt-x86_64.AppImage" \
+            "992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3  linuxdeploy-plugin-appimage-x86_64.AppImage" \
+            | sha256sum -c -
           chmod +x \
             linuxdeploy-x86_64.AppImage \
             linuxdeploy-plugin-qt-x86_64.AppImage \
@@ -215,15 +238,201 @@ jobs:
           name: qBittorrent-CI_Ubuntu-x64_${{ matrix.qbt_gui }}_libtorrent-${{ matrix.libtorrent.version }}_Qt-${{ matrix.qt_version }}
           path: upload
 
+  # Headless aarch64 build, the same as the release asset, so PRs produce an
+  # arm64 AppImage to test before they ship.
+  ci-aarch64:
+    name: Build (aarch64, GUI=OFF)
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read  # checkout
+      actions: write  # setup-ccache-action deletes its stale caches
+
+    env:
+      boost_path: "${{ github.workspace }}/../boost"
+      harden_flags: "-D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS"
+      libtorrent_path: "${{ github.workspace }}/../libtorrent"
+      libtorrent_prefix: "${{ github.workspace }}/../libtorrent-install"
+      libtorrent_version: "2.0.11"
+      qt_version: "6.8.1"
+      qt_path: "${{ github.workspace }}/../Qt"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y \
+            build-essential cmake ninja-build \
+            libssl-dev zlib1g-dev python3-pip
+
+      - name: Setup ccache
+        uses: Chocobo1/setup-ccache-action@v1
+        with:
+          update_packager_index: false
+          ccache_options: |
+            max_size=1G
+
+      - name: Restore Qt
+        id: qt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.workspace }}/Qt
+          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ env.qt_version }}-icu-qtbase-qtdeclarative-qttools
+
+      # Same archives as the release job: lupdate needs qtdeclarative at build time.
+      - name: Install Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        run: |
+          pip install --break-system-packages aqtinstall
+          python3 -m aqt install-qt linux_arm64 desktop "${qt_version}" linux_gcc_arm64 \
+            --outputdir "${qt_path}" \
+            --archives icu qtbase qtdeclarative qttools
+
+      # Saved now, because packaging later deletes SQL driver plugins from this tree.
+      - name: Save Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.workspace }}/Qt
+          key: ${{ steps.qt-cache.outputs.cache-primary-key }}
+
+      - name: Add Qt to the path
+        run: echo "${qt_path}/${qt_version}/gcc_arm64/bin" >> "$GITHUB_PATH"
+
+      - name: Cache boost
+        id: boost-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.workspace }}/boost
+          key: boost-${{ runner.os }}-${{ runner.arch }}-1.77.0
+
+      - name: Install boost
+        if: steps.boost-cache.outputs.cache-hit != 'true'
+        run: |
+          boost_url="https://archives.boost.io/release/1.77.0/source/boost_1_77_0.tar.gz"
+          boost_url2="https://sourceforge.net/projects/boost/files/boost/1.77.0/boost_1_77_0.tar.gz"
+          set +e
+          curl -L -o "${{ runner.temp }}/boost.tar.gz" "$boost_url"
+          tar -xf "${{ runner.temp }}/boost.tar.gz" -C "${{ github.workspace }}/.."; _exitCode="$?"
+          if [ "$_exitCode" -ne "0" ]; then
+            curl -L -o "${{ runner.temp }}/boost.tar.gz" "$boost_url2"
+            tar -xf "${{ runner.temp }}/boost.tar.gz" -C "${{ github.workspace }}/.."
+          fi
+          mv "${{ github.workspace }}/.."/boost_* "${{ env.boost_path }}"
+          cd "${{ env.boost_path }}"
+          ./bootstrap.sh
+          ./b2 stage --stagedir=./ --with-headers
+
+      - name: Cache libtorrent
+        id: libtorrent-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.workspace }}/libtorrent-install
+          key: libtorrent-${{ runner.os }}-${{ runner.arch }}-${{ env.libtorrent_version }}-boost1.77-v1
+
+      - name: Install libtorrent
+        if: steps.libtorrent-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone \
+            --branch v${{ env.libtorrent_version }} \
+            --depth 1 \
+            --recurse-submodules \
+            https://github.com/arvidn/libtorrent.git \
+            ${{ env.libtorrent_path }}
+          cd ${{ env.libtorrent_path }}
+          CXXFLAGS="$CXXFLAGS ${{ env.harden_flags }}" \
+          cmake \
+            -B build \
+            -G "Ninja" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=20 \
+            -DBOOST_ROOT="${{ env.boost_path }}/lib/cmake" \
+            -DCMAKE_INSTALL_PREFIX="${{ env.libtorrent_prefix }}" \
+            -Ddeprecated-functions=OFF
+          cmake --build build
+          cmake --install build
+
+      - name: Build qBittorrent
+        run: |
+          CXXFLAGS="${CXXFLAGS:-} ${{ env.harden_flags }} -DQT_FORCE_ASSERTS" \
+          LDFLAGS="${LDFLAGS:-} -gz" \
+          cmake \
+            -B build \
+            -G "Ninja" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBOOST_ROOT="${{ env.boost_path }}/lib/cmake" \
+            -DCMAKE_PREFIX_PATH="${qt_path}/${qt_version}/gcc_arm64;${{ env.libtorrent_prefix }}" \
+            -DCMAKE_INSTALL_PREFIX="/usr" \
+            -DTESTING=ON \
+            -DGUI=OFF
+          cmake --build build --target qbt_update_translations
+          cmake --build build
+          cmake --build build --target check
+          build/qbittorrent-nox -v
+          DESTDIR="qbittorrent" cmake --install build
+
+      - name: Install AppImage tooling
+        run: |
+          curl \
+            -L \
+            -Z \
+            -O https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-aarch64.AppImage \
+            -O https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-aarch64.AppImage \
+            -O https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-aarch64.AppImage
+          printf '%s\n' \
+            "620095110d693282b8ebeb244a95b5e911cf8f65f76c88b4b47d16ae6346fcff  linuxdeploy-aarch64.AppImage" \
+            "bf1c24aff6d749b5cf423afad6f15abd4440f81dec1aab95706b25f6667cdcf1  linuxdeploy-plugin-qt-aarch64.AppImage" \
+            "83c292149274965a865dcd44c135cfca8ba28c6b7de3eb628d4b8b5f248af17c  linuxdeploy-plugin-appimage-aarch64.AppImage" \
+            | sha256sum -c -
+          chmod +x \
+            linuxdeploy-aarch64.AppImage \
+            linuxdeploy-plugin-qt-aarch64.AppImage \
+            linuxdeploy-plugin-appimage-aarch64.AppImage
+
+      # Mirrors the release job's packaging, see release.yaml for the reasons.
+      - name: Package AppImage
+        run: |
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export LD_LIBRARY_PATH="${qt_path}/${qt_version}/gcc_arm64/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          export EXTRA_QT_PLUGINS="sqldrivers;tls"
+          rm -f \
+            "${qt_path}/${qt_version}/gcc_arm64/plugins/sqldrivers/libqsqlmimer.so" \
+            "${qt_path}/${qt_version}/gcc_arm64/plugins/sqldrivers/libqsqlmysql.so"
+          ./linuxdeploy-aarch64.AppImage \
+            --appdir qbittorrent \
+            --desktop-file .github/workflows/helper/appimage/org.qbittorrent.qBittorrent.desktop \
+            --icon-file dist/unix/menuicons/scalable/apps/qbittorrent.svg \
+            --plugin qt
+          mkdir -p qbittorrent/apprun-hooks
+          rm -f qbittorrent/apprun-hooks/*
+          cp .github/workflows/helper/appimage/export_vars.sh qbittorrent/apprun-hooks/export_vars.sh
+          mkdir upload
+          NO_APPSTREAM=1 \
+            ARCH=aarch64 \
+            OUTPUT=upload/qbittorrent-CI_Ubuntu_aarch64.AppImage \
+            ./linuxdeploy-aarch64.AppImage --appdir qbittorrent --output appimage
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: qBittorrent-CI_Ubuntu-aarch64_GUI=OFF_libtorrent-${{ env.libtorrent_version }}_Qt-${{ env.qt_version }}
+          path: upload
+
   # Stable required-check name; the matrix job names change with the versions.
   result:
     name: Build result
-    needs: ci
+    needs: [ci, ci-aarch64]
     if: ${{ always() }}
     runs-on: ubuntu-slim
     permissions: {}
     env:
       BUILD_RESULT: ${{ needs.ci.result }}
+      AARCH64_RESULT: ${{ needs.ci-aarch64.result }}
     steps:
-      - name: Check the build matrix result
-        run: test "$BUILD_RESULT" = "success"
+      - name: Check the build results
+        run: test "$BUILD_RESULT" = "success" && test "$AARCH64_RESULT" = "success"
