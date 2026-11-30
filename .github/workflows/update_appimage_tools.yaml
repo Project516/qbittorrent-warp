@@ -1,11 +1,13 @@
 name: Update AppImage tools
 
 # Keeps the AppImage packaging tools pinned in ci_ubuntu.yaml and release.yaml
-# (linuxdeploy, its Qt and AppImage plugins, the AppImage type2 runtime) on the
-# newest dated release of each. Once a week it runs
-# warp/update-appimage-tools.sh, which rewrites the URLs and SHA-256 sums, opens
-# a pull request and arms auto-merge. The PR's CI packages both architectures
-# with the new tools before anything merges.
+# current: linuxdeploy and its Qt and AppImage plugins on their newest dated
+# releases, and the AppImage type2 runtime on upstream's continuous build,
+# mirrored unchanged into a prerelease of this repository. Once a week it runs
+# warp/update-appimage-tools.sh, which mirrors the runtime when needed and
+# rewrites the URLs and SHA-256 sums, then opens a pull request and arms
+# auto-merge. The PR's CI packages both architectures with the new tools before
+# anything merges.
 #
 # The PR is pushed and opened with the AUTOUPDATE_TOKEN personal access token,
 # because it edits workflow files and must start CI; the built-in token can do
@@ -43,10 +45,12 @@ jobs:
           ref: warp
           persist-credentials: false
 
+      # The PAT also creates the runtime mirror release.
       - name: Rewrite the pins
         id: bump
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.AUTOUPDATE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           changes="$(warp/update-appimage-tools.sh)"
