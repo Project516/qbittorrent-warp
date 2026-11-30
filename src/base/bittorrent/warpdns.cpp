@@ -108,8 +108,9 @@ namespace BitTorrent::Warp
 
                 const qsizetype foundBefore = m_found.size();
                 const QByteArray body = reply->readAll();
-                const QJsonArray answers = QJsonDocument::fromJson(body)
-                    .object().value(u"Answer"_s).toArray();
+                QJsonParseError parseError;
+                const QJsonDocument doc = QJsonDocument::fromJson(body, &parseError);
+                const QJsonArray answers = doc.object().value(u"Answer"_s).toArray();
                 for (const QJsonValue &answer : answers)
                 {
                     const QJsonObject record = answer.toObject();
@@ -122,6 +123,8 @@ namespace BitTorrent::Warp
                     statusText += u": "_s + QString::fromUtf8(body.left(120)).simplified();
                 if (reply->error() != QNetworkReply::NoError)
                     m_lastError = reply->errorString() + statusText;
+                else if (parseError.error != QJsonParseError::NoError)
+                    m_lastError = tr("invalid DNS response for %1: %2").arg(host, parseError.errorString()) + statusText;
                 else if (m_found.size() == foundBefore)
                     m_lastError = tr("no address for %1").arg(host) + statusText;
 
