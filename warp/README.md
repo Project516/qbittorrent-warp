@@ -15,12 +15,21 @@ profile folder and reused on later runs; the engine is supervised by the app and
 shut down on exit. Pinned versions, URLs, checksums and licenses are in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
+When the fork needs a wireproxy fix that upstream has not released, it pins a
+build of the upstream commit instead. `build_wireproxy.yaml` builds it
+reproducibly and publishes it as a prerelease of this repository, and
+`update_warp_helpers.yaml` moves back to upstream releases once a newer one
+ships.
+
 libtorrent is routed through that SOCKS5 endpoint with remote hostname resolution
-enabled, so peer connections, HTTP/HTTPS tracker announces and their DNS all go
-through the tunnel. Routing is locked and cannot be overridden from the GUI, the
-Web UI or the configuration file. UPnP, NAT-PMP, Local Service Discovery, DHT and
-uTP are disabled, and anonymous mode is forced on; the only feature left for peer
-discovery is Peer Exchange, which rides existing tunnelled connections.
+enabled, so peer connections, tracker announces and their DNS all go through the
+tunnel. DHT and UDP trackers use the endpoint's UDP relay, so magnet links work.
+libtorrent drops UDP while the relay is down rather than sending it directly.
+DHT bootstrap hostnames are resolved with DNS over HTTPS through the tunnel,
+because libtorrent would otherwise look them up with the system resolver.
+Routing is locked and cannot be overridden from the GUI, the Web UI or the
+configuration file. UPnP, NAT-PMP, Local Service Discovery and uTP are disabled,
+peers connect over TCP, and anonymous mode is forced on.
 
 In the `socks5` and `both` modes, the client's own HTTP traffic goes through the
 same SOCKS5 endpoint: torrent files added by URL, RSS feeds and their images, the
@@ -158,8 +167,7 @@ sudo systemctl enable --now qbittorrent-warp
 journalctl -u qbittorrent-warp | grep -i password
 ```
 
-The same peer-connectivity and magnet-link limitations below apply to the
-headless build. Use torrents with HTTP/HTTPS trackers.
+The same limitations below apply to the headless build.
 
 ### Verifying the tunnel
 
@@ -180,9 +188,6 @@ tunnel.
 * WARP does not support inbound connections or port forwarding. The client is
   connect-only: it can reach peers that accept incoming connections, but remote
   peers cannot connect to it. Transfers still work, with a smaller peer set.
-* Magnet links and UDP trackers do not work: they rely on DHT and UDP, which the
-  TCP-only SOCKS5 tunnel cannot carry. Use torrents with HTTP/HTTPS trackers, or
-  the netns wrapper below for full UDP tunnelling.
 * Running BitTorrent over the free WARP tier may conflict with Cloudflare's terms
   of service.
 * WARP hides your address from peers and trackers and your traffic from the local
@@ -232,6 +237,5 @@ The built-in engine makes the helper scripts in this folder unnecessary for
 normal use. They remain for advanced setups: `warp-provision.sh` provisions WARP
 with an external `wgcf`/`wireproxy`, and `qbt-warp-netns.sh` runs the client
 inside a network namespace whose only route is WARP - the strongest, fully
-kernel-level isolation, and the only way to tunnel UDP (so magnet links and DHT
-work). Point the client at an external endpoint with the environment variables
-above.
+kernel-level isolation. Point the client at an external endpoint with the
+environment variables above.

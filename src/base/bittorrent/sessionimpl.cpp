@@ -120,6 +120,7 @@
 #include "trackerentry.h"
 #include "trackerentrystatus.h"
 #include "warpconfig.h"
+#include "warpdns.h"
 
 using namespace std::chrono_literals;
 using namespace BitTorrent;
@@ -775,6 +776,14 @@ SessionImpl::SessionImpl(QObject *parent)
         m_warpWatchdog->start();
         checkWarpHealth();
     }
+
+    // WARP fork: DHT bootstrap hostnames are resolved through the tunnel.
+    if (Warp::routeAppTrafficThroughSocks())
+    {
+        m_warpBootstrap = new Warp::BootstrapResolver(this);
+        connect(m_warpBootstrap, &Warp::BootstrapResolver::resolved, this, &SessionImpl::configureDeferred);
+        m_warpBootstrap->resolve(getDHTBootstrapNodes());
+    }
 }
 
 SessionImpl::~SessionImpl()
@@ -843,6 +852,8 @@ void SessionImpl::setDHTBootstrapNodes(const QString &nodes)
         return;
 
     m_DHTBootstrapNodes = nodes;
+    if (m_warpBootstrap)
+        m_warpBootstrap->resolve(getDHTBootstrapNodes());
     configureDeferred();
 }
 
@@ -862,10 +873,6 @@ void SessionImpl::setWebTorrentSTUNServer(const QString &server)
 
 bool SessionImpl::isDHTEnabled() const
 {
-    // WARP fork: DHT is UDP and cannot traverse the TCP-only tunnel, so it is
-    // force-disabled under enforcement; report that, not the stored preference.
-    if (Warp::isEnforced())
-        return false;
     return m_isDHTEnabled;
 }
 
@@ -2341,14 +2348,10 @@ void SessionImpl::applyWarpProxy(lt::settings_pack &settingsPack) const
     settingsPack.set_bool(lt::settings_pack::enable_natpmp, false);
     settingsPack.set_bool(lt::settings_pack::enable_lsd, false);
 
-    // DHT and uTP are UDP; the SOCKS5 tunnel is TCP-only, so neither can be
-    // carried through WARP. Disable them outright instead of leaving libtorrent to
-    // silently suppress them, so nothing ever tries to leave as unproxied UDP, and
-    // force TCP on so the TCP-only proxy always has a working transport even when
-    // the user selected the uTP-only protocol. Peer Exchange stays enabled: it
-    // rides existing, already-tunnelled peer connections and makes no traffic of
-    // its own.
-    settingsPack.set_bool(lt::settings_pack::enable_dht, false);
+    // DHT and UDP trackers go through the SOCKS5 proxy's UDP relay, and libtorrent
+    // drops UDP while that relay is down instead of sending it directly. Peers
+    // stay on TCP: uTP is off, and TCP is forced on even when the user selected
+    // the uTP-only protocol.
     settingsPack.set_bool(lt::settings_pack::enable_incoming_utp, false);
     settingsPack.set_bool(lt::settings_pack::enable_outgoing_utp, false);
     settingsPack.set_bool(lt::settings_pack::enable_incoming_tcp, true);
@@ -2368,6 +2371,10 @@ void SessionImpl::applyWarpProxy(lt::settings_pack &settingsPack) const
         settingsPack.set_bool(lt::settings_pack::proxy_hostnames, true);
         // Refuse any connection that would bypass the proxy.
         settingsPack.set_bool(lt::settings_pack::anonymous_mode, true);
+        // libtorrent resolves bootstrap hostnames outside the proxy, so it only
+        // gets the addresses resolved through the tunnel; empty until then.
+        settingsPack.set_str(lt::settings_pack::dht_bootstrap_nodes
+            , (m_warpBootstrap ? m_warpBootstrap->nodes() : QString()).toStdString());
     }
     else
     {

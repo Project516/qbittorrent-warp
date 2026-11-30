@@ -46,6 +46,7 @@ jobs:
       wgcf_ver: ${{ steps.pins.outputs.wgcf_ver }}
       wgcf_sha_amd64: ${{ steps.pins.outputs.wgcf_sha_amd64 }}
       wgcf_sha_arm64: ${{ steps.pins.outputs.wgcf_sha_arm64 }}
+      keep_wp: ${{ steps.pins.outputs.keep_wp }}
       wp_tag: ${{ steps.pins.outputs.wp_tag }}
       wp_ver: ${{ steps.pins.outputs.wp_ver }}
       wp_arc_amd64: ${{ steps.pins.outputs.wp_arc_amd64 }}
@@ -78,10 +79,19 @@ jobs:
           wp_tag="$(gh api repos/pufferffish/wireproxy/releases/latest --jq .tag_name)"
           wgcf_ver="${wgcf_tag#v}"
           wp_ver="${wp_tag#v}"
-          cur_wgcf="$(grep -oP '(?<=// wgcf )\S+' "$src" | head -1)"
-          cur_wp="$(grep -oP '(?<=// wireproxy )\S+' "$src" | head -1)"
+          cur_wgcf="$(grep -oP '(?<=// wgcf )\S+(?= - MIT)' "$src" | head -1)"
+          cur_wp="$(grep -oP '(?<=// wireproxy )\S+(?= - ISC)' "$src" | head -1)"
           echo "wgcf: pinned ${cur_wgcf}, latest ${wgcf_ver}"
           echo "wireproxy: pinned ${cur_wp}, latest ${wp_ver}"
+
+          # A fork build of an unreleased upstream commit is pinned as
+          # "<release>+<commit>" (see build_wireproxy.yaml). Keep it until
+          # upstream publishes a release newer than <release>.
+          keep_wp=false
+          if [[ "$cur_wp" == *+* ]] && [ "$wp_ver" = "${cur_wp%%+*}" ]; then
+            keep_wp=true
+            wp_ver="$cur_wp"
+          fi
 
           if [ "$wgcf_ver" = "$cur_wgcf" ] && [ "$wp_ver" = "$cur_wp" ]; then
             echo "Both helpers are already up to date; nothing to do."
@@ -122,46 +132,52 @@ jobs:
           echo "${wgcf_sha_amd64}  ${work}/wgcf.amd64" | sha256sum -c -
           echo "${wgcf_sha_arm64}  ${work}/wgcf.arm64" | sha256sum -c -
 
-          # wireproxy: the release asset is a .tar.gz holding the binary. Pin both
-          # the archive sum (verified before unpacking) and the binary sum
-          # (verified before execution) for each architecture.
-          curl -fsSL "https://github.com/pufferffish/wireproxy/releases/download/${wp_tag}/checksums.txt" -o "${work}/wp.sums"
-          wp_arc_amd64="$(sum_for "${work}/wp.sums" "wireproxy_linux_amd64.tar.gz")"
-          wp_arc_arm64="$(sum_for "${work}/wp.sums" "wireproxy_linux_arm64.tar.gz")"
-          curl -fsSL "https://github.com/pufferffish/wireproxy/releases/download/${wp_tag}/wireproxy_linux_amd64.tar.gz" -o "${work}/wp.amd64.tar.gz"
-          curl -fsSL "https://github.com/pufferffish/wireproxy/releases/download/${wp_tag}/wireproxy_linux_arm64.tar.gz" -o "${work}/wp.arm64.tar.gz"
-          echo "${wp_arc_amd64}  ${work}/wp.amd64.tar.gz" | sha256sum -c -
-          echo "${wp_arc_arm64}  ${work}/wp.arm64.tar.gz" | sha256sum -c -
-          tar -xzf "${work}/wp.amd64.tar.gz" -C "${work}" wireproxy && mv "${work}/wireproxy" "${work}/wireproxy.amd64"
-          tar -xzf "${work}/wp.arm64.tar.gz" -C "${work}" wireproxy && mv "${work}/wireproxy" "${work}/wireproxy.arm64"
-          wp_bin_amd64="$(sha256sum "${work}/wireproxy.amd64" | awk '{print $1}')"
-          wp_bin_arm64="$(sha256sum "${work}/wireproxy.arm64" | awk '{print $1}')"
+          if [ "$keep_wp" = false ]; then
+            # wireproxy: the release asset is a .tar.gz holding the binary. Pin both
+            # the archive sum (verified before unpacking) and the binary sum
+            # (verified before execution) for each architecture.
+            curl -fsSL "https://github.com/pufferffish/wireproxy/releases/download/${wp_tag}/checksums.txt" -o "${work}/wp.sums"
+            wp_arc_amd64="$(sum_for "${work}/wp.sums" "wireproxy_linux_amd64.tar.gz")"
+            wp_arc_arm64="$(sum_for "${work}/wp.sums" "wireproxy_linux_arm64.tar.gz")"
+            curl -fsSL "https://github.com/pufferffish/wireproxy/releases/download/${wp_tag}/wireproxy_linux_amd64.tar.gz" -o "${work}/wp.amd64.tar.gz"
+            curl -fsSL "https://github.com/pufferffish/wireproxy/releases/download/${wp_tag}/wireproxy_linux_arm64.tar.gz" -o "${work}/wp.arm64.tar.gz"
+            echo "${wp_arc_amd64}  ${work}/wp.amd64.tar.gz" | sha256sum -c -
+            echo "${wp_arc_arm64}  ${work}/wp.arm64.tar.gz" | sha256sum -c -
+            tar -xzf "${work}/wp.amd64.tar.gz" -C "${work}" wireproxy && mv "${work}/wireproxy" "${work}/wireproxy.amd64"
+            tar -xzf "${work}/wp.arm64.tar.gz" -C "${work}" wireproxy && mv "${work}/wireproxy" "${work}/wireproxy.arm64"
+            wp_bin_amd64="$(sha256sum "${work}/wireproxy.amd64" | awk '{print $1}')"
+            wp_bin_arm64="$(sha256sum "${work}/wireproxy.arm64" | awk '{print $1}')"
+          fi
 
           # Smoke-test the binaries that match this runner (amd64): the downloads
           # are already verified, so this only catches a release whose layout or
           # ABI changed. The arm64 assets are pinned by checksum here and are
           # exercised by the arm64 release build.
-          chmod +x "${work}/wgcf.amd64" "${work}/wireproxy.amd64"
+          chmod +x "${work}/wgcf.amd64"
           "${work}/wgcf.amd64" help >/dev/null 2>&1 \
             || { echo "::error::wgcf ${wgcf_tag} did not run"; exit 1; }
-          "${work}/wireproxy.amd64" --version >/dev/null 2>&1 || "${work}/wireproxy.amd64" --help >/dev/null 2>&1 \
-            || { echo "::error::wireproxy ${wp_tag} did not run"; exit 1; }
+          if [ "$keep_wp" = false ]; then
+            chmod +x "${work}/wireproxy.amd64"
+            "${work}/wireproxy.amd64" --version >/dev/null 2>&1 || "${work}/wireproxy.amd64" --help >/dev/null 2>&1 \
+              || { echo "::error::wireproxy ${wp_tag} did not run"; exit 1; }
+          fi
 
           {
             echo "changed=true"
             echo "branch=${branch}"
             echo "cur_wgcf=${cur_wgcf}"
             echo "cur_wp=${cur_wp}"
+            echo "keep_wp=${keep_wp}"
             echo "wgcf_tag=${wgcf_tag}"
             echo "wgcf_ver=${wgcf_ver}"
             echo "wgcf_sha_amd64=${wgcf_sha_amd64}"
             echo "wgcf_sha_arm64=${wgcf_sha_arm64}"
             echo "wp_tag=${wp_tag}"
             echo "wp_ver=${wp_ver}"
-            echo "wp_arc_amd64=${wp_arc_amd64}"
-            echo "wp_bin_amd64=${wp_bin_amd64}"
-            echo "wp_arc_arm64=${wp_arc_arm64}"
-            echo "wp_bin_arm64=${wp_bin_arm64}"
+            echo "wp_arc_amd64=${wp_arc_amd64:-}"
+            echo "wp_bin_amd64=${wp_bin_amd64:-}"
+            echo "wp_arc_arm64=${wp_arc_arm64:-}"
+            echo "wp_bin_arm64=${wp_bin_arm64:-}"
           } >> "$GITHUB_OUTPUT"
 
   pull-request:
@@ -177,6 +193,7 @@ jobs:
       WGCF_VER: ${{ needs.find.outputs.wgcf_ver }}
       WGCF_SHA_AMD64: ${{ needs.find.outputs.wgcf_sha_amd64 }}
       WGCF_SHA_ARM64: ${{ needs.find.outputs.wgcf_sha_arm64 }}
+      WP_KEEP: ${{ needs.find.outputs.keep_wp == 'true' && '1' || '' }}
       WP_TAG: ${{ needs.find.outputs.wp_tag }}
       WP_VER: ${{ needs.find.outputs.wp_ver }}
       WP_ARC_AMD64: ${{ needs.find.outputs.wp_arc_amd64 }}
@@ -202,11 +219,18 @@ jobs:
       - name: Validate the verified values
         run: |
           set -euo pipefail
-          for tag in "$WGCF_TAG" "$WP_TAG"; do
+          tags=("$WGCF_TAG")
+          sums=("$WGCF_SHA_AMD64" "$WGCF_SHA_ARM64")
+          [ "$WGCF_VER" = "${WGCF_TAG#v}" ] || { echo "::error::version does not match tag"; exit 1; }
+          if [ "$WP_KEEP" != 1 ]; then
+            tags+=("$WP_TAG")
+            sums+=("$WP_ARC_AMD64" "$WP_BIN_AMD64" "$WP_ARC_ARM64" "$WP_BIN_ARM64")
+            [ "$WP_VER" = "${WP_TAG#v}" ] || { echo "::error::version does not match tag"; exit 1; }
+          fi
+          for tag in "${tags[@]}"; do
             [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad tag: ${tag}"; exit 1; }
           done
-          [ "$WGCF_VER" = "${WGCF_TAG#v}" ] && [ "$WP_VER" = "${WP_TAG#v}" ] || { echo "::error::version does not match tag"; exit 1; }
-          for sum in "$WGCF_SHA_AMD64" "$WGCF_SHA_ARM64" "$WP_ARC_AMD64" "$WP_BIN_AMD64" "$WP_ARC_ARM64" "$WP_BIN_ARM64"; do
+          for sum in "${sums[@]}"; do
             [[ "$sum" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::bad checksum: ${sum}"; exit 1; }
           done
 

@@ -24,7 +24,8 @@ copyright infringement.
 * Fails closed: a kill switch pauses traffic whenever the tunnel is down, and the
   client never falls back to a direct connection.
 * Disables everything that touches the local network or leaks identity - UPnP,
-  NAT-PMP, Local Service Discovery, DHT and uTP - and forces anonymous mode on.
+  NAT-PMP, Local Service Discovery and uTP - and forces anonymous mode on. DHT,
+  magnet links and UDP trackers work through the tunnel.
 * Portable: configuration, data, logs and the engine live in a `profile` folder
   beside the binary, not in system locations.
 
