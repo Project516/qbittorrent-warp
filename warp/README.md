@@ -22,9 +22,19 @@ Web UI or the configuration file. UPnP, NAT-PMP, Local Service Discovery, DHT an
 uTP are disabled, and anonymous mode is forced on; the only feature left for peer
 discovery is Peer Exchange, which rides existing tunnelled connections.
 
+In the `socks5` and `both` modes, the client's own HTTP traffic goes through the
+same SOCKS5 endpoint: torrent files added by URL, RSS feeds and their images, the
+GeoIP database and search plugins. The proxy settings in Options do not change
+this while enforcement is on.
+
 A watchdog pauses all BitTorrent traffic whenever the tunnel is unavailable
 (including before it has finished connecting) and resumes once it is up, so
 nothing leaks around the tunnel.
+
+The engine also fetches `https://www.cloudflare.com/cdn-cgi/trace` through the
+tunnel every five minutes. When two fetches in a row get no HTTP response, it
+restarts wireproxy, because the SOCKS5 port stays open after the WireGuard
+session dies, for example when the network route changes.
 
 The fork-specific code is in `src/base/bittorrent/warpconfig.{h,cpp}`,
 `src/base/bittorrent/warpengine.{h,cpp}` and the hooks in
@@ -131,10 +141,15 @@ WorkingDirectory=/home/pi/qbittorrent-warp
 ExecStart=/home/pi/qbittorrent-warp/qBittorrent-WARP.AppImage --confirm-legal-notice
 Restart=on-failure
 TimeoutStopSec=1800
+KillMode=mixed
 
 [Install]
 WantedBy=multi-user.target
 ```
+
+`KillMode=mixed` sends the stop signal to the main process only. With the default,
+systemd also stops the AppImage runtime, which unmounts the application while it
+is still saving its state, and the process dies with SIGBUS.
 
 Enable and start it, then read the first-run password from the journal:
 

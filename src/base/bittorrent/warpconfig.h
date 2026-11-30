@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <QNetworkProxy>
 #include <QString>
 
 // WARP routing enforcement for the qBittorrent-WARP fork.
@@ -71,6 +72,14 @@ namespace BitTorrent::Warp
     // Override with env QBT_WARP_SOCKS_HOST / QBT_WARP_SOCKS_PORT.
     QString socksHost();
     int socksPort();
+
+    // Qt proxy for the SOCKS5 endpoint, with hostnames resolved through WARP.
+    QNetworkProxy socksProxy();
+
+    // Whether the application's own HTTP traffic (downloads, RSS, search) must
+    // go through socksProxy(). True under enforcement unless the mode is
+    // interface-only, where there is no SOCKS5 endpoint.
+    bool routeAppTrafficThroughSocks();
 
     // Enforcement mode. Default Socks5. Override with
     // env QBT_WARP_MODE = interface | socks5 | both.

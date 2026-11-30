@@ -48,6 +48,15 @@ namespace
 {
     const int MAX_RESTARTS = 5;
 
+    // wireproxy keeps its SOCKS5 port open after the WireGuard session dies (for
+    // example when the default route changes under it), so the tunnel is probed
+    // end to end through the proxy. The trace page is Cloudflare's own
+    // connectivity check; a few requests an hour stay far from any limit.
+    const QString PROBE_URL = u"https://www.cloudflare.com/cdn-cgi/trace"_s;
+    const auto PROBE_INTERVAL = 5min;
+    const int PROBE_TIMEOUT_MS = 20000;
+    const int PROBE_FAILURE_LIMIT = 2;
+
     // Pinned upstream engine helpers, kept per CPU architecture. They are
     // downloaded from their official GitHub releases on first run and verified
     // against these SHA-256 sums before they are ever executed. The matching
@@ -159,6 +168,8 @@ namespace BitTorrent::Warp
     void Engine::stop()
     {
         m_stopping = true;
+        if (m_probeTimer)
+            m_probeTimer->stop();
         if (!m_proxy)
             return;
 
@@ -434,5 +445,50 @@ namespace BitTorrent::Warp
         m_proxy->start(m_wireproxy.toString(), {u"-c"_s, m_wireproxyConf.toString()});
         LogMsg(tr("[WARP] Userspace WARP tunnel engine started; SOCKS5 on %1:%2.")
             .arg(Warp::socksHost(), QString::number(Warp::socksPort())), Log::INFO);
+
+        m_probeTimer = new QTimer(this);
+        m_probeTimer->setInterval(PROBE_INTERVAL);
+        connect(m_probeTimer, &QTimer::timeout, this, &Engine::probeTunnel);
+        m_probeTimer->start();
+    }
+
+    void Engine::probeTunnel()
+    {
+        if (m_stopping || m_probeReply || !m_proxy || (m_proxy->state() != QProcess::Running))
+            return;
+
+        if (!m_probeNet)
+        {
+            m_probeNet = new QNetworkAccessManager(this);
+            m_probeNet->setProxy(Warp::socksProxy());
+        }
+
+        QNetworkRequest request {QUrl(PROBE_URL)};
+        request.setHeader(QNetworkRequest::UserAgentHeader, u"qBittorrent-WARP"_s);
+        request.setTransferTimeout(PROBE_TIMEOUT_MS);
+        m_probeReply = m_probeNet->get(request);
+        connect(m_probeReply, &QNetworkReply::finished, this, [this]()
+        {
+            // Any HTTP response, even an error status, came back through the tunnel.
+            const bool passed = m_probeReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid();
+            m_probeReply->deleteLater();
+            m_probeReply = nullptr;
+
+            if (passed)
+            {
+                m_probeFailures = 0;
+                return;
+            }
+
+            if (m_stopping || !m_proxy || (m_proxy->state() != QProcess::Running))
+                return;
+            if (++m_probeFailures < PROBE_FAILURE_LIMIT)
+                return;
+
+            LogMsg(tr("[WARP] The tunnel is not passing traffic; restarting the tunnel engine."), Log::WARNING);
+            m_probeFailures = 0;
+            m_probeNet->clearConnectionCache();
+            m_proxy->kill();
+        });
     }
 }
