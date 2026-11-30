@@ -133,7 +133,8 @@ jobs:
           COMMIT: ${{ needs.build.outputs.commit }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if gh release view "$TAG" >/dev/null 2>&1 \
+            || gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
             echo "::error::${TAG} already exists"
             exit 1
           fi
