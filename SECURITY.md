@@ -1,19 +1,28 @@
-# Security Policy
+# Security policy
 
-qBittorrent takes the security of our software seriously, including all source code repositories managed through our GitHub organisation.
-If you believe you have found a security vulnerability in qBittorrent, please report it to us as described below.
+qBittorrent-WARP is a fork of qBittorrent that sends all of its traffic through
+Cloudflare WARP. Report security problems in this fork here, not to the
+qBittorrent team.
 
-## Reporting Security Issues
+## Reporting a vulnerability
 
-Please do not report security vulnerabilities through public GitHub issues. Instead, please use GitHub's private vulnerability reporting functionality associated to this repository. Additionally, you may email us with all security-related inquiries and notifications at `security@qbittorrent.org`.
+Do not open a public issue. Use this repository's private vulnerability
+reporting: the **Security** tab, then **Report a vulnerability**.
 
-Please include the requested information listed below (as much as you can provide) to help us better understand the nature and scope of the possible issue:
+Any traffic that leaves outside the tunnel while enforcement is on counts as a
+vulnerability. That includes peer, tracker, DNS and HTTP traffic. So does a
+problem with how the fork downloads or verifies its helper binaries.
 
-1. Type of issue
-2. Step-by-step instructions to reproduce the issue
-3. Proof-of-concept or exploit code (if possible)
-4. Potential impact of the issue, including how an attacker might exploit the issue
+Include what you can:
 
-This information will help us triage your report more quickly. Any and all CVEs will be requested and issued through GitHub's private vulnerability reporting functionality, which will be published alongside the disclosure.
+1. The release and the build (x86_64 GUI or aarch64 headless).
+2. Steps to reproduce.
+3. How you saw the traffic leave, such as `ss` output or a packet capture.
+4. The impact.
 
-This security policy only applies to the most recent stable branch of qBittorrent. Flaws in old versions that are not present in the current stable branch will not be fixed.
+## Scope
+
+Only the latest release is supported. A vulnerability that is also present in
+upstream qBittorrent and does not involve the fork's code should go to the
+qBittorrent team as well, through
+[their security policy](https://github.com/qbittorrent/qBittorrent/security/policy).
