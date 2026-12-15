@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-# Rewrites the pinned WARP engine helper versions, download URLs and SHA-256
-# sums in src/base/bittorrent/warpengine.cpp and warp/THIRD-PARTY-NOTICES.md.
-# The fork ships an x86_64 desktop build and a headless arm64
-# build, so each helper is pinned for both architectures.
+# Rewrites the pinned helper versions, URLs and SHA-256 sums for both
+# architectures in src/base/bittorrent/warpengine.cpp and warp/THIRD-PARTY-NOTICES.md.
 #
 # Run from the repository root. The new values are read from the environment:
 #   WGCF_TAG WGCF_VER WGCF_SHA_AMD64 WGCF_SHA_ARM64
 #   WP_TAG WP_VER WP_ARC_AMD64 WP_BIN_AMD64 WP_ARC_ARM64 WP_BIN_ARM64
-# WP_KEEP=1 leaves the wireproxy pins alone (a fork build that upstream has not
-# released past yet) and needs no WP_* values.
-# Each replacement must match exactly once; the script exits non-zero otherwise
-# so a layout change upstream fails the update instead of silently corrupting a
-# checksum. It is used by .github/workflows/update_warp_helpers.yaml.
+# WP_KEEP=1 leaves the wireproxy pins alone, for a fork build that no upstream
+# release has passed yet. It needs no WP_* values.
+# Each replacement must match exactly once, otherwise the script exits non-zero,
+# so a layout change fails the update instead of corrupting a checksum.
+# Used by .github/workflows/update_warp_helpers.yaml.
 
 import os
 import re

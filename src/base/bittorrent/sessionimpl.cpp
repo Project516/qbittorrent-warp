@@ -763,14 +763,13 @@ SessionImpl::SessionImpl(QObject *parent)
         m_updateTrackersFromURLTimer->start();
     }
 
-    // WARP fork: start the kill-switch watchdog. While the WARP tunnel is
-    // unavailable, all BitTorrent traffic is paused so nothing leaks around it.
+    // WARP fork: kill-switch watchdog. Pauses all BitTorrent traffic while the
+    // tunnel is unreachable.
     if (Warp::isEnforced())
     {
         LogMsg(tr("[WARP] qBittorrent-WARP routing enforcement is ACTIVE. %1").arg(Warp::describe()), Log::INFO);
         m_warpWatchdog = new QTimer(this);
-        // Poll briskly so traffic is paused quickly if the tunnel drops; routing
-        // already fails closed in the meantime (see Warp::useSocks).
+        // Routing already fails closed between polls; this pauses the transfers.
         m_warpWatchdog->setInterval(2s);
         connect(m_warpWatchdog, &QTimer::timeout, this, &SessionImpl::checkWarpHealth);
         m_warpWatchdog->start();
@@ -778,7 +777,7 @@ SessionImpl::SessionImpl(QObject *parent)
     }
 
     // WARP fork: DHT bootstrap hostnames are resolved through the tunnel.
-    if (Warp::routeAppTrafficThroughSocks())
+    if (Warp::isEnforced())
     {
         m_warpBootstrap = new Warp::BootstrapResolver(this);
         connect(m_warpBootstrap, &Warp::BootstrapResolver::resolved, this, &SessionImpl::configureDeferred);
@@ -888,9 +887,8 @@ void SessionImpl::setDHTEnabled(bool enabled)
 
 bool SessionImpl::isLSDEnabled() const
 {
-    // WARP fork: Local Service Discovery is force-disabled under enforcement (it
-    // would broadcast torrent activity on the LAN), so report the enforced value
-    // rather than the stored preference.
+    // WARP fork: LSD is off under enforcement (it would broadcast on the LAN);
+    // report that instead of the stored preference.
     if (Warp::isEnforced())
         return false;
     return m_isLSDEnabled;
@@ -1795,8 +1793,8 @@ void SessionImpl::endStartup(ResumeSessionContext *context)
     context->deleteLater();
     connect(context, &QObject::destroyed, this, [this]
     {
-        // WARP fork: do not lift the startup pause while the kill switch has
-        // traffic blocked; the watchdog resumes once the tunnel is up.
+        // WARP fork: keep the pause while the kill switch blocks traffic; the
+        // watchdog resumes once the tunnel is up.
         if (!m_isPaused && !m_warpPaused)
             m_nativeSession->resume();
 
@@ -2331,8 +2329,7 @@ lt::settings_pack SessionImpl::loadLTSettings() const
         break;
     }
 
-    // WARP fork: override any proxy/leak-related settings last so they win over
-    // the user-derived values set above.
+    // WARP fork: applied last so it wins over the user-derived values.
     if (Warp::isEnforced())
         applyWarpProxy(settingsPack);
 
@@ -2341,49 +2338,34 @@ lt::settings_pack SessionImpl::loadLTSettings() const
 
 void SessionImpl::applyWarpProxy(lt::settings_pack &settingsPack) const
 {
-    // Never let the client touch the local LAN / router: these operate on the
-    // real (non-WARP) network. WARP has no inbound, so port mapping is useless,
-    // and Local Service Discovery would broadcast torrent activity on the LAN.
+    // These act on the real network, not the tunnel. WARP has no inbound, so
+    // port mapping is useless, and LSD would broadcast on the LAN.
     settingsPack.set_bool(lt::settings_pack::enable_upnp, false);
     settingsPack.set_bool(lt::settings_pack::enable_natpmp, false);
     settingsPack.set_bool(lt::settings_pack::enable_lsd, false);
 
-    // DHT and UDP trackers go through the SOCKS5 proxy's UDP relay, and libtorrent
-    // drops UDP while that relay is down instead of sending it directly. Peers
-    // stay on TCP: uTP is off, and TCP is forced on even when the user selected
-    // the uTP-only protocol.
+    // DHT and UDP trackers use the SOCKS5 UDP relay, and libtorrent drops UDP
+    // while it is down instead of sending it directly. Peers use TCP only: uTP
+    // is off and TCP is forced on even if the user chose uTP-only.
     settingsPack.set_bool(lt::settings_pack::enable_incoming_utp, false);
     settingsPack.set_bool(lt::settings_pack::enable_outgoing_utp, false);
     settingsPack.set_bool(lt::settings_pack::enable_incoming_tcp, true);
     settingsPack.set_bool(lt::settings_pack::enable_outgoing_tcp, true);
 
-    if (Warp::useSocks())
-    {
-        settingsPack.set_int(lt::settings_pack::proxy_type, lt::settings_pack::socks5);
-        settingsPack.set_str(lt::settings_pack::proxy_hostname, Warp::socksHost().toStdString());
-        settingsPack.set_int(lt::settings_pack::proxy_port, Warp::socksPort());
-        settingsPack.set_str(lt::settings_pack::proxy_username, {});
-        settingsPack.set_str(lt::settings_pack::proxy_password, {});
-        // Route EVERYTHING through WARP - peers, tracker announces and, crucially,
-        // hostname resolution - so DNS does not leak around the tunnel.
-        settingsPack.set_bool(lt::settings_pack::proxy_peer_connections, true);
-        // (tracker connections already use the proxy by default in libtorrent)
-        settingsPack.set_bool(lt::settings_pack::proxy_hostnames, true);
-        // Refuse any connection that would bypass the proxy.
-        settingsPack.set_bool(lt::settings_pack::anonymous_mode, true);
-        // libtorrent resolves bootstrap hostnames outside the proxy, so it only
-        // gets the addresses resolved through the tunnel; empty until then.
-        settingsPack.set_str(lt::settings_pack::dht_bootstrap_nodes
-            , (m_warpBootstrap ? m_warpBootstrap->nodes() : QString()).toStdString());
-    }
-    else
-    {
-        // Interface-bind path: no proxy. Egress is bound to the WARP interface in
-        // applyNetworkInterfacesSettings(). NOTE: libtorrent does not bind its
-        // hostname resolver to that interface, so use the netns wrapper (or route
-        // system DNS through WARP) to avoid DNS leaks in this mode.
-        settingsPack.set_int(lt::settings_pack::proxy_type, lt::settings_pack::none);
-    }
+    settingsPack.set_int(lt::settings_pack::proxy_type, lt::settings_pack::socks5);
+    settingsPack.set_str(lt::settings_pack::proxy_hostname, Warp::socksHost().toStdString());
+    settingsPack.set_int(lt::settings_pack::proxy_port, Warp::socksPort());
+    settingsPack.set_str(lt::settings_pack::proxy_username, {});
+    settingsPack.set_str(lt::settings_pack::proxy_password, {});
+    // Trackers use the proxy by default; peers and hostname lookups need these.
+    settingsPack.set_bool(lt::settings_pack::proxy_peer_connections, true);
+    settingsPack.set_bool(lt::settings_pack::proxy_hostnames, true);
+    // Refuse any connection that would bypass the proxy.
+    settingsPack.set_bool(lt::settings_pack::anonymous_mode, true);
+    // libtorrent resolves bootstrap hostnames outside the proxy, so give it
+    // only addresses resolved through the tunnel; empty until then.
+    settingsPack.set_str(lt::settings_pack::dht_bootstrap_nodes
+        , (m_warpBootstrap ? m_warpBootstrap->nodes() : QString()).toStdString());
 }
 
 void SessionImpl::applyNetworkInterfacesSettings(lt::settings_pack &settingsPack) const
@@ -2452,13 +2434,10 @@ void SessionImpl::applyNetworkInterfacesSettings(lt::settings_pack &settingsPack
     LogMsg(tr("Trying to listen on the following list of IP addresses: \"%1\"").arg(finalEndpoints));
 
     QString outgoing = outgoingInterfaces.join(u',');
-    if (Warp::isEnforced() && Warp::useSocks())
-    {
-        // The WARP SOCKS5 proxy listens on loopback; binding egress to the WARP
-        // interface IP would break the connection to it. Let the proxy carry
-        // egress instead (the listener above stays pinned to the WARP interface).
+    // WARP fork: egress goes to the loopback proxy, which a bind to the pinned
+    // interface would block.
+    if (Warp::isEnforced())
         outgoing.clear();
-    }
     settingsPack.set_str(lt::settings_pack::outgoing_interfaces, outgoing.toStdString());
     m_listenInterfaceConfigured = true;
 }
@@ -3291,10 +3270,8 @@ void SessionImpl::enablePortMapping()
 {
     invokeAsync([this]
     {
-        // WARP fork: UPnP/NAT-PMP talk to the local router on the real network and
-        // are useless over WARP (it has no inbound). Keep them off under enforcement
-        // so the client never announces itself on the LAN. Without this the port
-        // forwarder re-enables them after applyWarpProxy has switched them off.
+        // WARP fork: keep UPnP and NAT-PMP off. Otherwise the port forwarder
+        // re-enables them after applyWarpProxy switched them off.
         if (Warp::isEnforced())
             return;
 
@@ -3688,9 +3665,8 @@ QStringList SessionImpl::getListeningIPs() const
     if (!networkIFace.isValid())
     {
         qDebug("Invalid network interface: %s", qUtf8Printable(ifaceName));
-        // WARP fork: SOCKS5 mode binds to the missing interface on purpose, so
-        // nothing can leave outside the proxy. Only report it in other modes.
-        if (!Warp::isEnforced() || (Warp::mode() != Warp::Mode::Socks5))
+        // WARP fork: the missing interface is pinned on purpose, see Warp::interfaceName().
+        if (!Warp::isEnforced())
             LogMsg(tr("The configured network interface is invalid. Interface: \"%1\"").arg(ifaceName), Log::CRITICAL);
         IPs.append(ifaceName);
         return IPs;
@@ -3733,7 +3709,7 @@ void SessionImpl::checkWarpHealth()
     if (!Warp::isEnforced() || !Warp::killSwitchEnabled())
         return;
 
-    const bool healthy = Warp::isHealthy();
+    const bool healthy = Warp::isSocksReachable();
     if (!healthy && !m_warpPaused)
     {
         m_warpPaused = true;
@@ -3747,7 +3723,6 @@ void SessionImpl::checkWarpHealth()
         m_warpPaused = false;
         LogMsg(tr("[WARP] Tunnel restored. Resuming BitTorrent traffic. %1")
             .arg(Warp::describe()), Log::INFO);
-        // Re-bind to the (now available) WARP interface and re-apply the proxy.
         configureListeningInterface();
         // Respect an explicit user pause: only the kill switch's own pause is lifted.
         if (m_nativeSession && !m_isPaused)
@@ -4019,9 +3994,7 @@ void SessionImpl::setSSLPort(const int port)
 
 QString SessionImpl::networkInterface() const
 {
-    // WARP fork: all binding is locked to the WARP interface regardless of any
-    // stored configuration. This is what forces listen_interfaces and
-    // outgoing_interfaces onto the WARP tunnel.
+    // WARP fork: always the pinned interface, whatever the stored configuration.
     if (Warp::isEnforced())
         return Warp::interfaceName();
     return m_networkInterface;
@@ -4058,7 +4031,7 @@ void SessionImpl::setNetworkInterfaceName(const QString &name)
 
 QString SessionImpl::networkInterfaceAddress() const
 {
-    // WARP fork: bind to all addresses of the WARP interface.
+    // WARP fork: no address pinning.
     if (Warp::isEnforced())
         return {};
     return m_networkInterfaceAddress;
@@ -4641,9 +4614,8 @@ void SessionImpl::resume()
 {
     if (m_isPaused)
     {
-        // WARP fork: while the kill switch has traffic blocked, record the user's
-        // intent but keep the session paused; the watchdog resumes it once the
-        // tunnel is back.
+        // WARP fork: while the kill switch blocks traffic, record the user's
+        // intent but stay paused; the watchdog resumes once the tunnel is back.
         if (isRestored() && !m_warpPaused)
             m_nativeSession->resume();
 
@@ -5096,9 +5068,8 @@ void SessionImpl::setSocketBacklogSize(const int value)
 
 bool SessionImpl::isAnonymousModeEnabled() const
 {
-    // WARP fork: anonymous mode is forced on under enforcement (it is what keeps
-    // libtorrent from leaking identity or making unproxied connections), so report
-    // the enforced value rather than the stored preference.
+    // WARP fork: forced on under enforcement (it stops unproxied connections);
+    // report that instead of the stored preference.
     if (Warp::isEnforced())
         return true;
     return m_isAnonymousModeEnabled;

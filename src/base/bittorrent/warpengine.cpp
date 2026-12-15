@@ -52,19 +52,15 @@ namespace
     // wireproxy keeps its SOCKS5 port open after the WireGuard session dies (for
     // example when the default route changes under it), so the tunnel is probed
     // end to end through the proxy. The trace page is Cloudflare's own
-    // connectivity check; a few requests an hour stay far from any limit.
+    // connectivity check.
     const QString PROBE_URL = u"https://www.cloudflare.com/cdn-cgi/trace"_s;
     const auto PROBE_INTERVAL = 5min;
     const int PROBE_TIMEOUT_MS = 20000;
     const int PROBE_FAILURE_LIMIT = 2;
 
-    // Pinned upstream engine helpers, kept per CPU architecture. They are
-    // downloaded from their official GitHub releases on first run and verified
-    // against these SHA-256 sums before they are ever executed. The matching
-    // asset is chosen at runtime from QSysInfo::currentCpuArchitecture(): the
-    // x86_64 desktop build and the headless arm64 build each fetch their own
-    // binary. Bump the version, URLs and checksums together when updating; the
-    // sums come from each release's published checksums.txt.
+    // Pinned helpers per CPU architecture, chosen at runtime from
+    // QSysInfo::currentCpuArchitecture(). warp/update-helper-pins.py rewrites
+    // them and warp/THIRD-PARTY-NOTICES.md together.
     //
     // wgcf 2.3.1 - MIT - https://github.com/ViRb3/wgcf
     const QString WGCF_URL_AMD64 =
@@ -78,9 +74,8 @@ namespace
 
     // wireproxy 1.1.3+e00074911d2e.p1 - ISC - https://github.com/pufferffish/wireproxy
     // Fork build of an unreleased commit, see build_wireproxy.yaml.
-    // For each architecture, the SHA-256 of the downloaded .tar.gz (verified
-    // before unpacking) and of the single binary it holds (verified after
-    // extraction, before execution).
+    // Per architecture: the SHA-256 of the .tar.gz (checked before unpacking)
+    // and of the binary inside it (checked before execution).
     const QString WIREPROXY_URL_AMD64 =
         u"https://github.com/Project516/qbittorrent-warp/releases/download/wireproxy-v1.1.3-e00074911d2e-p1/wireproxy_linux_amd64.tar.gz"_s;
     const QString WIREPROXY_ARCHIVE_SHA256_AMD64 =
@@ -94,7 +89,6 @@ namespace
     const QString WIREPROXY_BINARY_SHA256_ARM64 =
         u"9d84d7a090dd40dd3dddec54e80aa30c809b44643529eff67af5eed6501404c9"_s;
 
-    // The pinned helper set for one CPU architecture.
     struct HelperPins
     {
         QString wgcfUrl;
@@ -104,9 +98,8 @@ namespace
         QString wireproxyBinarySha256;
     };
 
-    // Returns the helper pins for the architecture the application is running on,
-    // or nullopt on an architecture the fork ships no helpers for, so the kill
-    // switch keeps traffic blocked rather than running an unverified tool.
+    // nullopt on an unpinned architecture: the kill switch keeps traffic blocked
+    // rather than running an unverified tool.
     std::optional<HelperPins> pinsForCurrentArch()
     {
         const QString arch = QSysInfo::currentCpuArchitecture();
@@ -253,7 +246,7 @@ namespace BitTorrent::Warp
 
     bool Engine::ensureHelper(const HelperSpec &spec)
     {
-        // Reuse the binary from a previous run if it is present and still verifies.
+        // Reuse a binary from a previous run if it still verifies.
         if (spec.dest.exists() && (fileSha256(spec.dest) == spec.binarySha256))
             return true;
 
@@ -274,7 +267,6 @@ namespace BitTorrent::Warp
 
         if (spec.archiveMember.isEmpty())
         {
-            // The downloaded artifact is the binary itself.
             std::ignore = Utils::Fs::removeFile(spec.dest);
             if (!Utils::Fs::renameFile(downloadPath, spec.dest))
             {
@@ -285,7 +277,6 @@ namespace BitTorrent::Warp
         }
         else
         {
-            // Extract the single member from the verified tarball into the bin dir.
             std::ignore = Utils::Fs::removeFile(spec.dest);
             const bool extracted = runBlocking(Path(u"tar"_s),
                 {u"-xzf"_s, downloadPath.toString(), u"-C"_s, m_binDir.toString(), spec.archiveMember}, 60000);
@@ -301,7 +292,7 @@ namespace BitTorrent::Warp
             QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner
             | QFile::ReadGroup | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther);
 
-        // Final defence: verify the on-disk binary before it is ever executed.
+        // Verify the on-disk binary before it is ever executed.
         const QString binSha = fileSha256(spec.dest);
         if (binSha != spec.binarySha256)
         {
@@ -356,11 +347,9 @@ namespace BitTorrent::Warp
 
     bool Engine::ensureProfile()
     {
-        // A profile left behind by an interrupted first run can exist but be
-        // empty or truncated. Feeding that to wireproxy yields a tunnel that
-        // never comes up, which the kill switch then turns into permanently
-        // blocked traffic. Treat anything without a WireGuard [Interface] section
-        // as missing so it is regenerated cleanly.
+        // An interrupted first run can leave an empty or truncated profile, and
+        // wireproxy would never bring the tunnel up with it. Treat a profile
+        // without an [Interface] section as missing.
         if (m_profileConf.exists())
         {
             QFile profile(m_profileConf.toString());
@@ -394,8 +383,7 @@ namespace BitTorrent::Warp
         conf.append(u"\n[Socks5]\nBindAddress = %1:%2\n"_s
             .arg(Warp::socksHost(), QString::number(Warp::socksPort())).toUtf8());
 
-        // Write atomically: a crash mid-write must not leave wireproxy a
-        // truncated config to choke on.
+        // Atomic write: a crash must not leave wireproxy a truncated config.
         QSaveFile out(m_wireproxyConf.toString());
         if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
             return false;
@@ -415,10 +403,9 @@ namespace BitTorrent::Warp
             if (m_stopping)
                 return;
 
-            // A tunnel that ran healthily for a while before dying is a transient
-            // blip, not a crash loop, so refill the restart budget. Without this
-            // the few lifetime restarts would eventually be exhausted by the odd
-            // hiccup and the kill switch would then block traffic permanently.
+            // A tunnel that ran for a while before dying is a transient blip, not
+            // a crash loop. Refill the restart budget so occasional blips never
+            // exhaust it and leave traffic blocked for good.
             if (m_proxyUptime.isValid() && (m_proxyUptime.elapsed() > 60000))
                 m_restartCount = 0;
 
@@ -444,8 +431,8 @@ namespace BitTorrent::Warp
 
         m_proxyUptime.start();
         m_proxy->start(m_wireproxy.toString(), {u"-c"_s, m_wireproxyConf.toString()});
-        // Hold startup until the SOCKS5 port opens, so the session does not start
-        // with the kill switch engaged.
+        // Wait for the SOCKS5 port so the session does not start with the kill
+        // switch engaged.
         if (m_proxy->waitForStarted(5000))
         {
             const QDeadlineTimer deadline {5s};

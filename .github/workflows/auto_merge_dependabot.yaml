@@ -1,12 +1,11 @@
 name: Auto-merge Dependabot updates
 
-# Dependabot opens the PR but cannot reach repository secrets, and the review
-# bot ignores its PRs. Every day this arms auto-merge on each open Dependabot PR
-# and asks the review bot for a review of any head commit it has not read.
-# GitHub then merges the PR once the required checks pass and the bot approves
-# that head commit (see the warp ruleset). The AUTOUPDATE_TOKEN personal access
-# token makes the merge trigger release.yaml and lets /review reach the bot as
-# the repository owner.
+# Dependabot cannot read repository secrets, and the review bot ignores its PRs.
+# Daily, this arms auto-merge on each open Dependabot PR and asks the review bot
+# to review any head commit it has not read. GitHub merges once the required
+# checks pass and the bot approves the head commit (see the warp ruleset). The
+# AUTOUPDATE_TOKEN personal access token makes the merge trigger release.yaml
+# and lets /review reach the bot as the repository owner.
 
 on:
   schedule:

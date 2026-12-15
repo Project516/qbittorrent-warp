@@ -1,25 +1,24 @@
 name: Release
 
-# Publishes prebuilt fork binaries to the Releases page, fully automatically.
+# Publishes prebuilt fork binaries to the Releases page automatically.
 #
-# Versioning: the fork uses the four-component scheme X.Y.Z.W that qBittorrent's
-# own version header already supports (QBT_VERSION_BUILD is the 4th field). X.Y.Z
-# is the upstream base release the fork is built on (read from version.h.in); W is
-# the fork patch number. For a given X.Y.Z, W is (highest existing vX.Y.Z.* release
-# tag) + 1, or 1 if none. So:
+# Versioning: X.Y.Z.W, using the fourth field of qBittorrent's version header
+# (QBT_VERSION_BUILD). X.Y.Z is the upstream base release (read from
+# version.h.in). W is the fork patch number: the highest existing vX.Y.Z.*
+# release tag plus 1, or 1 if none. So:
 #   * a new upstream release merged by auto_update.yaml (new X.Y.Z) starts at W=1;
-#   * any later fork change to the same base bumps W (X.Y.Z.2, X.Y.Z.3, ...).
-# W is injected into version.h.in only at build time and is never committed, which
-# keeps version.h.in conflict-free when merging upstream.
+#   * any later fork change on the same base bumps W (X.Y.Z.2, X.Y.Z.3, ...).
+# W is injected into version.h.in at build time and never committed, so merging
+# upstream stays conflict-free.
 #
 # Triggers:
-#   * push to warp touching source -> release the pushed change. auto_update
+#   * push to warp touching source: releases the pushed change. auto_update
 #     merges upstream with a personal token (AUTOUPDATE_TOKEN), so that merge
-#     fires `push` like any other and is released the same way; fork-side changes
-#     bump W;
-#   * workflow_dispatch            -> on demand.
-# The dedup guard (a release tag already on HEAD) makes a no-op or repeated run
-# harmless: each commit is released at most once.
+#     fires `push` like any other and is released the same way. Fork-side
+#     changes bump W.
+#   * workflow_dispatch: on demand.
+# The dedup guard (a release tag already on HEAD) makes a repeated run a no-op:
+# each commit is released at most once.
 
 on:
   push:
@@ -52,8 +51,7 @@ jobs:
       build: ${{ steps.calc.outputs.build }}
       sha: ${{ steps.calc.outputs.sha }}
     steps:
-      # The triggering commit, so the attestation names the commit that was
-      # built.
+      # The triggering commit, so the attestation names the built commit.
       - name: Checkout the released commit
         uses: actions/checkout@v7
         with:
@@ -70,10 +68,10 @@ jobs:
           sha="$(git rev-parse HEAD)"
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
 
-          # If HEAD is already published, there is nothing new to release. The
-          # release tags are lightweight (created by "gh release create"), so
-          # "git describe" needs --tags to see them; without it the guard never
-          # fires and the same commit would be re-released under a bumped W.
+          # Skip if HEAD is already published. Release tags are lightweight
+          # (created by "gh release create"), so "git describe" needs --tags;
+          # without it the guard never fires and the same commit is re-released
+          # under a bumped W.
           if existing="$(git describe --tags --exact-match --match 'v*' HEAD 2>/dev/null)"; then
             echo "HEAD is already released as ${existing}; nothing to do."
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -248,11 +246,10 @@ jobs:
           NO_APPSTREAM=1 \
             OUTPUT="${appimage}" \
             ./linuxdeploy-x86_64.AppImage --appdir qbittorrent --output appimage
-          # Ship the AppImage inside a zip: GitHub downloads and some browsers drop
-          # the executable bit on raw .AppImage files (and a few mail/AV filters
-          # block them outright). zip stores the Unix permissions, so unzip on Linux
-          # restores the exec bit. The checksum covers the zip, i.e. the asset users
-          # actually download.
+          # Zip the AppImage: GitHub downloads and some browsers drop the
+          # executable bit on raw .AppImage files (and a few mail/AV filters block
+          # them). zip stores Unix permissions, so unzip on Linux restores it. The
+          # checksum covers the zip, the asset users download.
           zip="${appimage}.zip"
           zip -j "${zip}" "${appimage}"
           sha256sum "${zip}" > SHA256SUMS
@@ -306,8 +303,8 @@ jobs:
             echo "\`SHA256SUMS\` if you wish."
             echo
             echo "### Headless ARM build"
-            echo "The aarch64 build serves the Web UI on port 8080. Install \`libfuse2\`"
-            echo "(\`sudo apt install libfuse2\`) or run with \`--appimage-extract-and-run\`,"
+            echo "The aarch64 build serves the Web UI on port 8080. It needs \`fusermount\`"
+            echo "(\`sudo apt install fuse3\`) unless it runs with \`--appimage-extract-and-run\`,"
             echo "and pass \`--confirm-legal-notice\` the first time so it does not wait for"
             echo "input. On first start it prints a randomly generated Web UI password to"
             echo "the log; read it there, browse to \`http://<board-ip>:8080\` and change it."
@@ -329,10 +326,9 @@ jobs:
   release-aarch64:
     name: Build and attach the headless arm64 AppImage
     # Runs after the x86_64 release exists and attaches the headless arm64
-    # AppImage to it, so a failure here can never block or undo the desktop
-    # release: re-run this job alone to add the arm64 asset later. The binary is
-    # qbittorrent-nox, built for aarch64 (64-bit ARM
-    # boards) and driven entirely through its Web UI.
+    # AppImage, so a failure here cannot block or undo the desktop release:
+    # re-run this job alone to add the asset later. The binary is
+    # qbittorrent-nox for aarch64 (64-bit ARM boards), driven through its Web UI.
     needs: [prepare, release]
     if: needs.prepare.outputs.skip != 'true'
     runs-on: ubuntu-24.04-arm
@@ -369,9 +365,9 @@ jobs:
           sudo apt install -y \
             build-essential cmake ninja-build \
             libssl-dev zlib1g-dev python3-pip
-          # The official Qt linux_arm64 desktop binaries (Qt >= 6.7) are fetched
-          # with aqtinstall: the distro packages are older than the minimum Qt the
-          # build requires, and aqtinstall is the only source of prebuilt arm64 Qt.
+          # Official Qt linux_arm64 desktop binaries (Qt >= 6.7) via aqtinstall:
+          # distro packages are older than the minimum Qt, and aqtinstall is the
+          # only source of prebuilt arm64 Qt.
           pip install --break-system-packages aqtinstall
 
       - name: Setup ccache
@@ -384,11 +380,11 @@ jobs:
       - name: Install Qt
         run: |
           set -euo pipefail
-          # nox links only qtbase (Core/Network/Sql/Xml/DBus), but the build also
-          # runs the Linguist tools (qttools) for translations, and lupdate loads
+          # nox links only qtbase (Core/Network/Sql/Xml/DBus), but the build runs
+          # the Linguist tools (qttools) for translations, and lupdate loads
           # libQt6Qml from qtdeclarative, so that archive is needed at build time
-          # even though the headless binary never links it. The GUI rendering
-          # archives (qtsvg, qtimageformats) are still left out.
+          # though the binary never links it. The GUI archives (qtsvg,
+          # qtimageformats) are still left out.
           python3 -m aqt install-qt linux_arm64 desktop "${qt_version}" linux_gcc_arm64 \
             --outputdir "${qt_path}" \
             --archives icu qtbase qtdeclarative qttools
@@ -481,23 +477,23 @@ jobs:
       - name: Package AppImage
         run: |
           set -euo pipefail
-          # Run the linuxdeploy tools without FUSE on the runner; the produced
-          # AppImage still uses FUSE on the target unless run with extract-and-run.
+          # Run the linuxdeploy tools without FUSE on the runner; the AppImage
+          # still uses FUSE on the target unless run with extract-and-run.
           export APPIMAGE_EXTRACT_AND_RUN=1
-          # linuxdeploy resolves the binary's Qt libraries as ordinary shared-object
+          # linuxdeploy resolves the binary's Qt libraries as shared-object
           # dependencies, so the aqt Qt lib dir must be on the search path (the
           # x86_64 job gets this from install-qt-action).
           export LD_LIBRARY_PATH="${qt_path}/${qt_version}/gcc_arm64/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          # Force in the plugins a headless client needs but that are easy to miss
+          # Force in plugins a headless client needs but that are easy to miss
           # without a GUI: the TLS backend (HTTPS for tracker announces and the
-          # engine helper downloads) and the SQLite driver (the torrents database).
+          # engine helper downloads) and the SQLite driver (torrents database).
           export EXTRA_QT_PLUGINS="sqldrivers;tls"
           rm -f \
             "${qt_path}/${qt_version}/gcc_arm64/plugins/sqldrivers/libqsqlmimer.so" \
             "${qt_path}/${qt_version}/gcc_arm64/plugins/sqldrivers/libqsqlmysql.so"
-          # A nox install ships no desktop file or icon (those are GUI-only), so
-          # hand linuxdeploy the headless desktop entry (its Exec is qbittorrent-nox)
-          # and the project icon; the binary itself is picked up from the AppDir.
+          # A nox install ships no desktop file or icon (GUI-only), so give
+          # linuxdeploy the headless desktop entry (Exec is qbittorrent-nox) and
+          # the project icon; the binary comes from the AppDir.
           ./linuxdeploy-aarch64.AppImage \
             --appdir qbittorrent \
             --desktop-file .github/workflows/helper/appimage/org.qbittorrent.qBittorrent.desktop \
@@ -531,9 +527,8 @@ jobs:
           set -euo pipefail
           zip="${asset_zip}"
           gh release upload "${tag}" "${zip}" --clobber
-          # Add this asset's line to the shared SHA256SUMS without disturbing the
-          # x86_64 entry, and make a re-run replace its own line rather than
-          # duplicate it.
+          # Add this asset's line to the shared SHA256SUMS without touching the
+          # x86_64 entry; a re-run replaces its own line.
           gh release download "${tag}" -p SHA256SUMS --dir . || touch SHA256SUMS
           grep -v "  ${zip}\$" SHA256SUMS > SHA256SUMS.new || true
           sha256sum "${zip}" >> SHA256SUMS.new

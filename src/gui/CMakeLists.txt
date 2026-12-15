@@ -336,8 +336,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
     )
 endif()
 
-# qBittorrent-WARP: the fork ships Linux builds and an in-client update check that
-# tracks the fork's own GitHub releases, so the updater is compiled on Linux too.
+# WARP fork: the update check also runs on Linux.
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(qbt_gui PRIVATE
         programupdater.h

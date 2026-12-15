@@ -332,23 +332,14 @@ Application::Application(int &argc, char **argv)
 
     Logger::initInstance();
 
-    // qBittorrent-WARP: when running from an AppImage, applicationDirPath() points
-    // inside the read-only, ephemeral mount, which would disable portable mode and
-    // scatter data into system locations. The AppImage runtime exports the path of
-    // the real .AppImage file in $APPIMAGE, so resolve the portable folder next to
-    // that file instead, keeping the profile persistent and writable.
+    // WARP fork: the AppImage mount is read-only, so put the profile beside $APPIMAGE.
     const Path portableBaseDir = qEnvironmentVariableIsSet("APPIMAGE")
         ? Path(qEnvironmentVariable("APPIMAGE")).parentPath()
         : Path(QCoreApplication::applicationDirPath());
     const auto portableProfilePath = portableBaseDir / DEFAULT_PORTABLE_MODE_PROFILE_DIR;
-    // qBittorrent-WARP: default to portable mode so that all configuration, data
-    // and the WARP engine live beside the binary and nothing is written
-    // to system locations. An explicit --profile still wins, and if the
-    // application directory is not writable (e.g. a system install) we fall back
-    // to the normal per-user locations.
-    // "show version/help" must not create anything on disk (it would otherwise
-    // drop a profile directory next to the binary, e.g. inside a macOS .app
-    // bundle, breaking packaging/codesign).
+    // WARP fork: portable by default, falling back to per-user locations when the
+    // directory is not writable. --version and --help create nothing: a profile
+    // directory inside a macOS .app bundle breaks code signing.
     const bool versionOrHelpOnly = m_commandLineArgs.showVersion || m_commandLineArgs.showHelp;
     const bool portableModeEnabled = !versionOrHelpOnly
         && m_commandLineArgs.profileDir.isEmpty()
@@ -929,13 +920,8 @@ int Application::exec()
     adjustThreadPriority();
 #endif
 
-    // qBittorrent-WARP: bring up the self-contained, userspace Cloudflare WARP
-    // tunnel before networking starts. On first run it downloads and verifies its
-    // helpers and registers a free WARP account, then runs a userspace
-    // WireGuard -> SOCKS5 engine entirely inside the portable profile directory
-    // (no scripts, no root, no system changes). The
-    // session kill switch keeps all BitTorrent traffic paused until the tunnel's
-    // SOCKS5 endpoint is reachable.
+    // WARP fork: start the engine before networking. The kill switch holds traffic
+    // until the SOCKS5 endpoint answers.
     if (BitTorrent::Warp::isEnforced())
     {
         auto *warpEngine = new BitTorrent::Warp::Engine(

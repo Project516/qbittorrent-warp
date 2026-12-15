@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # Usage: update-appimage-tools.sh. Needs gh (authenticated, with write access to
 # GH_REPO for the runtime mirror) and curl.
-# Updates the AppImage packaging tools pinned in ci_ubuntu.yaml and release.yaml
-# and rewrites their SHA-256 sums. Prints one line per updated tool; changes
-# nothing when every pin is current.
+# Updates the AppImage tools pinned in ci_ubuntu.yaml and release.yaml and their
+# SHA-256 sums. Prints one line per updated tool.
 #   * linuxdeploy and its Qt and AppImage plugins: newest dated release.
-#   * AppImage type2 runtime: upstream's continuous build, which carries fixes no
-#     dated release has. Its assets are replaced in place, so each build is
-#     mirrored unchanged into a prerelease of GH_REPO named after the upstream
-#     commit, and the workflows pin that.
+#   * AppImage type2 runtime: upstream's continuous build, which has fixes no
+#     dated release has. Upstream replaces its assets in place, so each build is
+#     mirrored into a prerelease of GH_REPO named after the upstream commit, and
+#     the workflows pin that.
 set -euo pipefail
 
 files=(.github/workflows/ci_ubuntu.yaml .github/workflows/release.yaml)
@@ -47,8 +46,8 @@ commit="$(gh api "repos/${upstream}/releases/tags/continuous" --jq .target_commi
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "unexpected continuous target: ${commit}" >&2; exit 1; }
 tag="appimage-runtime-${commit:0:12}"
 current="$(grep -ohP "github\.com/${mirror_repo}/releases/download/\Kappimage-runtime-[0-9a-f]+" "${files[@]}" | sort -u || true)"
-# Done only when every runtime URL points at this mirror, so a run that stopped
-# halfway through the rewrite is finished by the next one.
+# Done only when every runtime URL points at this mirror, so the next run
+# finishes an interrupted one.
 all_pins="$(grep -ohP "https://github\.com/\S+/runtime-(x86_64|aarch64)\b" "${files[@]}" | sort -u)"
 [ "$all_pins" = "$(printf 'https://github.com/%s/releases/download/%s/runtime-%s\n' \
   "$mirror_repo" "$tag" aarch64 "$mirror_repo" "$tag" x86_64)" ] && exit 0

@@ -54,7 +54,7 @@ HtmlBrowser::HtmlBrowser(QWidget *parent)
     qDebug() << "HtmlBrowser cache path:" << m_diskCache->cacheDirectory() << " max size:" << m_diskCache->maximumCacheSize() / 1024 / 1024 << "MB";
     m_netManager->setCache(m_diskCache);
     // WARP fork: article images load through the tunnel too.
-    if (BitTorrent::Warp::routeAppTrafficThroughSocks())
+    if (BitTorrent::Warp::isEnforced())
         m_netManager->setProxy(BitTorrent::Warp::socksProxy());
 
     connect(m_netManager, &QNetworkAccessManager::finished, this, &HtmlBrowser::resourceLoaded);

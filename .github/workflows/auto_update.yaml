@@ -1,23 +1,19 @@
 name: Auto-update from upstream
 
-# Tracks upstream qBittorrent and keeps the fork current without manual work.
-# Every day it finds the latest upstream STABLE release and opens a pull request
-# that merges it into the warp branch. When the merge is conflict-free it arms
-# auto-merge, so GitHub merges the PR once the required checks pass and the
-# review bot approves the head commit (see the warp ruleset). The merge push
-# then triggers release.yaml. When the merge would conflict (usually only in
-# src/base/bittorrent/sessionimpl.cpp) the pull request is left open for manual
-# resolution and auto-merge is not armed.
+# Daily, finds the latest upstream stable release and opens a PR that merges it
+# into warp. If the merge is conflict-free, arms auto-merge: GitHub merges once
+# the required checks pass and the review bot approves the head commit (see the
+# warp ruleset), and the merge push triggers release.yaml. On a conflict
+# (usually in src/base/bittorrent/sessionimpl.cpp) the PR stays open for manual
+# resolution, without auto-merge.
 #
-# The checkout and gh steps authenticate with the personal access token in the
-# secret AUTOUPDATE_TOKEN. It needs the workflow scope, because an upstream
-# release that changes a file under .github/workflows/ cannot be pushed with the
-# built-in token. It also makes the pull request trigger CI and the merge
-# trigger release.yaml, which the built-in token suppresses (GitHub's
-# anti-recursion rule).
+# The checkout and gh steps use the AUTOUPDATE_TOKEN personal access token. It
+# needs the workflow scope, because an upstream release that changes a file
+# under .github/workflows/ cannot be pushed with the built-in token. It also
+# makes the PR trigger CI and the merge trigger release.yaml, which the built-in
+# token suppresses (GitHub's anti-recursion rule).
 #
-# The upstream history must stay intact, so this PR is merged with a merge
-# commit, never squashed.
+# Merge with a merge commit, never squash: the upstream history must stay intact.
 
 on:
   schedule:
@@ -87,27 +83,25 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Build the update as an ordinary descendant of warp, then push that.
-          # Pushing the upstream commit directly fails ("fatal error in
-          # commit_refs"): it is foreign history carrying its own
-          # .github/workflows files, which a token may not introduce that way.
-          # Merging it on the runner keeps the push a normal branch update, and
-          # the merge result tells us locally whether it was clean.
+          # Merge on the runner and push the result as an ordinary descendant of
+          # warp. Pushing the upstream commit directly fails ("fatal error in
+          # commit_refs"): it is foreign history with its own .github/workflows
+          # files, which a token may not introduce that way. The merge result also
+          # shows whether the merge was clean.
           git checkout -B "$branch" warp
           if git merge --no-edit "$tagsha"; then
             conflicts=0
           else
-            # Commit the conflicted tree so the markers show up on the PR for a
-            # person to resolve; this case is never merged automatically below.
+            # Commit the conflicted tree so the markers show on the PR for manual
+            # resolution; this case is never auto-merged below.
             conflicts=1
             git add -A
             git commit --no-edit
           fi
           git push --force origin "$branch"
 
-          # Open the PR if one does not already exist for this branch. A freshly
-          # pushed branch can take a moment to become visible to the PR API, so
-          # retry until the create succeeds.
+          # Open the PR if none exists for this branch. A new branch can take a
+          # moment to show in the PR API, so retry until the create succeeds.
           if ! gh pr view "$branch" --json number >/dev/null 2>&1; then
             printf '%s\n' \
               "Automated sync of upstream qBittorrent stable \`${tag}\` into the \`warp\` branch." \

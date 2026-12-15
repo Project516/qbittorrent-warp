@@ -1,17 +1,15 @@
 name: Update AppImage tools
 
 # Keeps the AppImage packaging tools pinned in ci_ubuntu.yaml and release.yaml
-# current: linuxdeploy and its Qt and AppImage plugins on their newest dated
-# releases, and the AppImage type2 runtime on upstream's continuous build,
-# mirrored unchanged into a prerelease of this repository. Once a week it runs
+# current: linuxdeploy with its Qt and AppImage plugins at the newest dated
+# releases, and the AppImage type2 runtime at upstream's continuous build,
+# mirrored unchanged into a prerelease of this repository. Weekly, it runs
 # warp/update-appimage-tools.sh, which mirrors the runtime when needed and
-# rewrites the URLs and SHA-256 sums, then opens a pull request and arms
-# auto-merge. The PR's CI packages both architectures with the new tools before
-# anything merges.
+# rewrites the URLs and SHA-256 sums, then opens a PR and arms auto-merge. The
+# PR's CI packages both architectures with the new tools before anything merges.
 #
-# The PR is pushed and opened with the AUTOUPDATE_TOKEN personal access token,
-# because it edits workflow files and must start CI; the built-in token can do
-# neither.
+# The AUTOUPDATE_TOKEN personal access token pushes and opens the PR, because it
+# edits workflow files and must start CI; the built-in token can do neither.
 
 on:
   schedule:

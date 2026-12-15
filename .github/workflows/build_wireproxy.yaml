@@ -1,15 +1,15 @@
 name: Build wireproxy
 
-# Builds wireproxy from a pinned upstream commit, for when the fork needs a fix
-# that upstream has not released yet. The build is reproducible (pinned Go,
-# -trimpath, no VCS stamp, fixed tar metadata), so anyone can rebuild the commit
-# and compare checksums. A manual run on warp publishes the result as a
-# prerelease whose assets match upstream's names and layout; warpengine.cpp pins
-# them by SHA-256 like any other helper. Pull requests only build.
+# Builds wireproxy from a pinned upstream commit, for fixes upstream has not
+# released. The build is reproducible (pinned Go, -trimpath, no VCS stamp, fixed
+# tar metadata), so anyone can rebuild the commit and compare checksums. A manual
+# run on warp publishes a prerelease with upstream's asset names and layout;
+# warpengine.cpp pins them by SHA-256 like any other helper. Pull requests only
+# build.
 #
 # The patches in warp/wireproxy-patches/ are applied to the vendored modules
-# before building. Bump patch_rev whenever they change, so the version and the
-# release tag change too.
+# before building. Bump patch_rev when they change, so the version and release
+# tag change too.
 
 on:
   pull_request:

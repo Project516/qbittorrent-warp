@@ -40,11 +40,8 @@
 #include "base/preferences.h"
 #include "base/version.h"
 
-// qBittorrent-WARP: this fork publishes its own builds as GitHub releases tagged
-// vX.Y.Z.W (W being the fork patch number). The update check asks the GitHub API
-// for the latest stable release of the fork and compares it with the running
-// version, instead of querying upstream qBittorrent's release feeds. The request
-// uses general-purpose networking (not the WARP-routed BitTorrent path).
+// WARP fork: checks the fork's own GitHub releases, tagged vX.Y.Z.W, instead of
+// upstream's version feeds.
 
 void ProgramUpdater::checkForUpdates()
 {
