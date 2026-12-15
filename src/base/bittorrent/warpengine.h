@@ -32,40 +32,25 @@ class QTimer;
 
 namespace BitTorrent::Warp
 {
-    // Manages the userspace Cloudflare WARP tunnel so the application is fully
-    // self-contained: no shell scripts, no root, no kernel interface and no
-    // system changes. Everything lives in the portable profile directory.
-    //
-    // The tunnel relies on two upstream tools: wgcf (registers a free WARP
-    // account and generates a WireGuard profile) and wireproxy (a userspace
-    // WireGuard -> SOCKS5 proxy). Rather than ship opaque prebuilt binaries, the
-    // engine downloads them on first run from their official GitHub releases at
-    // pinned versions and verifies each one against a hard-coded SHA-256 before
-    // it is ever executed. The downloads land in the portable profile directory
-    // and are reused on subsequent runs.
-    //
-    // On first run it then registers a free WARP account and generates a
-    // WireGuard profile (wgcf), and runs the userspace WireGuard -> SOCKS5 engine
-    // (wireproxy) on the local SOCKS5 endpoint that libtorrent is routed through
-    // (see warpconfig.h).
+    // Runs the userspace WARP tunnel with no root or system changes. It
+    // downloads pinned wgcf (registers the account, writes the WireGuard
+    // profile) and wireproxy (WireGuard to SOCKS5) on first run, and verifies
+    // each against a hard-coded SHA-256 before running it. wireproxy serves the
+    // local SOCKS5 endpoint that libtorrent uses (see warpconfig.h).
     class Engine final : public QObject
     {
         Q_OBJECT
         Q_DISABLE_COPY_MOVE(Engine)
 
     public:
-        // baseDir is the directory (inside the portable profile) where the WARP
-        // engine keeps its helpers, account and configuration.
+        // baseDir is inside the portable profile.
         explicit Engine(const Path &baseDir, QObject *parent = nullptr);
         ~Engine() override;
 
-        // Fetch and verify helpers, ensure a WARP profile exists, and start the tunnel.
         void start();
-        // Stop the tunnel process.
         void stop();
 
     private:
-        // A pinned upstream helper to fetch and verify before use.
         struct HelperSpec
         {
             Path dest;              // final on-disk binary inside the profile

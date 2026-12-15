@@ -8,20 +8,16 @@ tunnel, with no root, no Docker and no change to the system network.
 
 ## Description
 
-Peer connections, tracker announces, DHT and their DNS go through the tunnel. A
-kill switch pauses all transfers whenever the tunnel is down. In the default
-SOCKS5 mode, the client's own HTTP traffic goes through the tunnel too: torrents
-added by URL, RSS feeds and search plugins. A search plugin that starts its own
-program, such as `curl`, is not covered. The opt-in interface mode does not
-route the client's HTTP traffic; see
-[Modes and fail-closed behaviour](warp/README.md#modes-and-fail-closed-behaviour).
+Peer connections, tracker announces, DHT and their DNS go through the tunnel.
+So does the client's own HTTP traffic: torrents added by URL, RSS feeds and
+search plugins. A search plugin that starts its own program, such as `curl`, is
+not covered. A kill switch pauses all transfers whenever the tunnel is down.
 
 On first run the app downloads and verifies two helper tools, registers a free
-WARP account and starts a userspace WireGuard tunnel. It needs no shell scripts,
-no root and no system changes. All configuration, data and the engine live in a
-portable `profile` folder beside the AppImage. If that folder is missing and the
-AppImage's directory is read-only, the app uses the normal per-user locations
-instead.
+WARP account and starts a userspace WireGuard tunnel. All configuration, data
+and the engine live in a portable `profile` folder beside the AppImage. If that
+folder is missing and the AppImage's directory is read-only, the app uses the
+normal per-user locations instead.
 
 This fork exists for privacy. It is not intended for, and does not condone,
 copyright infringement.
@@ -51,7 +47,7 @@ It does not do these things:
 flowchart LR
     subgraph app["qBittorrent-WARP (one process tree, no root)"]
         lt["libtorrent: peers, trackers, DHT, UDP trackers"]
-        http["App HTTP in SOCKS5 mode: torrent URLs, RSS, search plugins"]
+        http["App HTTP: torrent URLs, RSS, search plugins"]
         ks["Kill switch: pauses transfers while the tunnel is down"]
         wp["wireproxy: SOCKS5 on 127.0.0.1:40000, userspace WireGuard"]
     end
@@ -91,14 +87,13 @@ AppImage.
   from the upstream wgcf releases.
 * [wireproxy](https://github.com/pufferffish/wireproxy) runs the userspace
   WireGuard tunnel. The fork pins a build of an upstream commit that has a fix not
-  yet released upstream. The `build_wireproxy.yaml` workflow builds it from that
-  commit and publishes it as a prerelease of this repository.
+  yet released upstream. A workflow in this repository builds it from that
+  commit and publishes it as a prerelease.
 
-The versions, download URLs and SHA-256 checksums are fixed in the source code
-(`src/base/bittorrent/warpengine.cpp`). The app checks each download against its
-checksum before it runs it. If a check fails, the helper is not run and the kill
-switch keeps transfers paused. The pins and licenses are listed in
-[warp/THIRD-PARTY-NOTICES.md](warp/THIRD-PARTY-NOTICES.md).
+The app pins each helper's version, download URL and SHA-256 checksum, and
+checks each download against its checksum before it runs it. If a check fails,
+the helper is not run and the kill switch keeps transfers paused. The pins and
+licenses are listed in [warp/THIRD-PARTY-NOTICES.md](warp/THIRD-PARTY-NOTICES.md).
 
 ![Web UI execution log showing the WARP engine starting, the tunnel coming up and routing enforcement active](warp/images/webui-warp-log.png)
 
@@ -114,23 +109,6 @@ gh attestation verify qBittorrent-WARP-*.AppImage.zip \
     --signer-workflow Project516/qbittorrent-warp/.github/workflows/release.yaml
 ```
 
-## What the fork changes
-
-* Routes libtorrent through a self-contained userspace WARP tunnel (SOCKS5), with
-  DNS resolved through the tunnel. Routing is locked and cannot be overridden from
-  the GUI, the Web UI or the configuration file.
-* Fails closed: a kill switch pauses traffic whenever the tunnel is down, and the
-  client never falls back to a direct connection.
-* Disables everything that touches the local network or leaks identity: UPnP,
-  NAT-PMP, Local Service Discovery and uTP. It forces anonymous mode on. DHT,
-  magnet links and UDP trackers work through the tunnel.
-* Portable: configuration, data, logs and the engine live in a `profile` folder
-  beside the binary, not in system locations. The app falls back to per-user
-  locations only when that folder is missing and the directory is read-only.
-
-See [warp/README.md](warp/README.md) for how it works, configuration, verification
-and advanced setups.
-
 ## Installation
 
 Prebuilt binaries are on the
@@ -140,11 +118,10 @@ self-contained AppImages. Two builds are published:
 * `x86_64`: desktop build with the graphical interface, for 64-bit Linux PCs.
 * `aarch64`: headless build (`qbittorrent-nox`) for 64-bit ARM boards. It has no
   graphical interface and is used through its Web UI in a browser. See
-  [warp/README.md](warp/README.md#headless-arm-build) for headless setup.
+  [Headless ARM build](warp/README.md#headless-arm-build) for its setup.
 
 On a desktop, download the `x86_64` zip, extract it, make the AppImage
-executable and run it. For the `aarch64` build, follow the
-[headless setup](warp/README.md#headless-arm-build) instead.
+executable and run it:
 
 ```bash
 unzip qBittorrent-WARP-*-x86_64.AppImage.zip
@@ -153,18 +130,57 @@ chmod +x qBittorrent-WARP-*-x86_64.AppImage
 ```
 
 Nothing needs to be installed. A `profile` folder is created beside the
-AppImage when its directory is writable. To build from source instead, see
-[warp/README.md](warp/README.md#building-from-source).
-
-To check that the tunnel works, see
+AppImage when its directory is writable. To check that the tunnel works, see
 [Verifying the tunnel](warp/README.md#verifying-the-tunnel).
+
+## Building from source
+
+The build needs the same libraries as upstream qBittorrent, listed in
+[INSTALL](INSTALL), plus CMake and Ninja.
+
+Debian or Ubuntu:
+
+```text
+sudo apt install -y build-essential cmake ninja-build libssl-dev zlib1g-dev \
+    libboost-dev qt6-base-dev qt6-base-private-dev qt6-tools-dev libqt6svg6-dev \
+    libtorrent-rasterbar-dev
+```
+
+Fedora:
+
+```text
+sudo dnf install -y gcc-c++ cmake ninja-build openssl-devel zlib-devel \
+    zlib-ng-compat-static boost-devel qt6-qtbase-devel qt6-qtbase-private-devel \
+    qt6-qttools-devel qt6-qtsvg-devel rb_libtorrent-devel
+```
+
+Configure, build and run the tests:
+
+```text
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTESTING=ON
+cmake --build build
+cmake --build build --target check
+```
+
+Add `-DGUI=OFF` to build `qbittorrent-nox`, the headless Web UI build. The
+helpers are downloaded on first run, so the build needs no extra steps.
+
+## Making a change
+
+Open a pull request against the `warp` branch. CI builds both AppImages and
+runs the tests. The file checks run with `prek run --all-files`, and the fork's
+own checks run alone with `python3 warp/lint.py`. Every merge that changes
+`src/`, `cmake/`, `dist/`, `CMakeLists.txt` or `release.yaml` publishes a
+release.
 
 ## Documentation
 
-* [warp/README.md](warp/README.md): the WARP engine, configuration, verification,
-  building and advanced use.
-* [warp/THIRD-PARTY-NOTICES.md](warp/THIRD-PARTY-NOTICES.md): bundled helper
-  versions, checksums and licenses.
+* [warp/README.md](warp/README.md): configuration, the headless build,
+  verification and limitations.
+* [docs/internals/routing.md](docs/internals/routing.md): how the fork keeps
+  traffic in the tunnel, for maintainers.
+* [warp/THIRD-PARTY-NOTICES.md](warp/THIRD-PARTY-NOTICES.md): helper versions,
+  checksums and licenses.
 * `doc/`: qBittorrent man pages.
 
 ## Misc

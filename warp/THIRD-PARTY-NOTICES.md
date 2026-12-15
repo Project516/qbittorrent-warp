@@ -13,8 +13,8 @@ The fork ships an x86_64 desktop build and a headless arm64
 build, so each tool is pinned for both architectures and the
 matching asset is chosen at runtime.
 
-To update a tool, bump its version, download URLs and checksums together; the
-checksums are taken from each release's published checksums.txt.
+warp/update-helper-pins.py updates a tool's version, download URLs and
+checksums here and in the source together.
 
 wgcf
 ----

@@ -581,11 +581,9 @@ namespace BitTorrent
         void initializeNativeSession();
         lt::settings_pack loadLTSettings() const;
         void applyNetworkInterfacesSettings(lt::settings_pack &settingsPack) const;
-        // WARP fork: force libtorrent's proxy settings onto the Cloudflare WARP
-        // SOCKS5 endpoint (with DNS routed through WARP) when in use.
+        // WARP fork: point libtorrent at the WARP SOCKS5 endpoint.
         void applyWarpProxy(lt::settings_pack &settingsPack) const;
-        // WARP fork: kill switch - pause/resume the native session as the WARP
-        // tunnel goes down/comes back up.
+        // WARP fork: pause or resume the native session with the tunnel state.
         void checkWarpHealth();
         void configurePeerClasses();
         void initMetrics();

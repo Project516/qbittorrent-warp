@@ -19,40 +19,33 @@
 
 #include "warpconfig.h"
 
-#include <QNetworkInterface>
 #include <QTcpSocket>
 
 #include "base/global.h"
 
 namespace
 {
-    const QString DEFAULT_INTERFACE = u"warp"_s;
+    const QString INTERFACE_NAME = u"warp"_s;
     const QString DEFAULT_SOCKS_HOST = u"127.0.0.1"_s;
     const int DEFAULT_SOCKS_PORT = 40000;
-
-    QString envOr(const char *name, const QString &fallback)
-    {
-        const QString value = qEnvironmentVariable(name).trimmed();
-        return value.isEmpty() ? fallback : value;
-    }
 }
 
 namespace BitTorrent::Warp
 {
     bool isEnforced()
     {
-        // Enforcement is on unless explicitly disabled for a dev/test build.
         return qEnvironmentVariable("QBT_WARP_DISABLE") != u"1"_s;
     }
 
     QString interfaceName()
     {
-        return envOr("QBT_WARP_INTERFACE", DEFAULT_INTERFACE);
+        return INTERFACE_NAME;
     }
 
     QString socksHost()
     {
-        return envOr("QBT_WARP_SOCKS_HOST", DEFAULT_SOCKS_HOST);
+        const QString host = qEnvironmentVariable("QBT_WARP_SOCKS_HOST").trimmed();
+        return host.isEmpty() ? DEFAULT_SOCKS_HOST : host;
     }
 
     int socksPort()
@@ -69,38 +62,9 @@ namespace BitTorrent::Warp
         return proxy;
     }
 
-    bool routeAppTrafficThroughSocks()
-    {
-        return isEnforced() && (mode() != Mode::Interface);
-    }
-
-    Mode mode()
-    {
-        const QString value = qEnvironmentVariable("QBT_WARP_MODE").trimmed().toLower();
-        if (value == u"interface"_s)
-            return Mode::Interface;
-        if (value == u"both"_s)
-            return Mode::Both;
-        // Default to SOCKS5: it is the only egress path the self-contained build
-        // has, and it fails closed when the tunnel is down (see useSocks()).
-        return Mode::Socks5;
-    }
-
     bool killSwitchEnabled()
     {
         return qEnvironmentVariable("QBT_WARP_KILLSWITCH") != u"0"_s;
-    }
-
-    bool isInterfaceUp()
-    {
-        const QNetworkInterface iface = QNetworkInterface::interfaceFromName(interfaceName());
-        if (!iface.isValid())
-            return false;
-        if (!iface.flags().testFlag(QNetworkInterface::IsUp))
-            return false;
-        // A WireGuard interface that is up but has not been assigned an address
-        // is not usable yet.
-        return !iface.addressEntries().isEmpty();
     }
 
     bool isSocksReachable()
@@ -112,56 +76,10 @@ namespace BitTorrent::Warp
         return connected;
     }
 
-    bool useSocks()
-    {
-        switch (mode())
-        {
-        case Mode::Socks5:
-            // The SOCKS5 proxy is the committed egress path: route through it even
-            // while it is (re)starting or down, so libtorrent fails closed on an
-            // unreachable proxy instead of being handed proxy_type=none and going
-            // out directly.
-            return true;
-        case Mode::Both:
-            // Prefer the proxy when reachable; otherwise fall back to binding the
-            // WARP interface (see applyWarpProxy / applyNetworkInterfacesSettings).
-            return isSocksReachable();
-        case Mode::Interface:
-        default:
-            return false;
-        }
-    }
-
-    bool isHealthy()
-    {
-        switch (mode())
-        {
-        case Mode::Socks5:
-            return isSocksReachable();
-        case Mode::Interface:
-            return isInterfaceUp();
-        case Mode::Both:
-        default:
-            // Healthy if at least one WARP path is currently usable.
-            return isInterfaceUp() || isSocksReachable();
-        }
-    }
-
     QString describe()
     {
-        QString modeStr;
-        switch (mode())
-        {
-        case Mode::Interface: modeStr = u"interface"_s; break;
-        case Mode::Socks5:    modeStr = u"socks5"_s; break;
-        case Mode::Both:      modeStr = u"both"_s; break;
-        }
-
-        return u"mode=%1 iface=%2(%3) socks=%4:%5(%6) killswitch=%7"_s
-            .arg(modeStr
-                , interfaceName()
-                , isInterfaceUp() ? u"up"_s : u"down"_s
-                , socksHost()
+        return u"socks=%1:%2(%3) killswitch=%4"_s
+            .arg(socksHost()
                 , QString::number(socksPort())
                 , isSocksReachable() ? u"reachable"_s : u"unreachable"_s
                 , killSwitchEnabled() ? u"on"_s : u"off"_s);

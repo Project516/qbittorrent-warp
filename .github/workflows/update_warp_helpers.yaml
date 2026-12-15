@@ -1,19 +1,19 @@
 name: Update WARP engine helpers
 
-# Keeps the bundled Cloudflare WARP engine helpers current with no manual work,
-# in the same way as auto_update.yaml. The fork does not ship the helpers; it
-# pins their versions, download URLs and SHA-256 sums in
-# src/base/bittorrent/warpengine.cpp and the client downloads and verifies them
-# at runtime (see warp/THIRD-PARTY-NOTICES.md). Every day this finds the latest
-# release of each helper, reads the published checksums, runs the binaries once
-# on the runner, rewrites the pins, opens a pull request and arms auto-merge.
+# Keeps the Cloudflare WARP engine helpers current, like
+# auto_update.yaml. The fork does not ship the helpers; it pins their versions,
+# download URLs and SHA-256 sums in src/base/bittorrent/warpengine.cpp, and the
+# client downloads and verifies them at runtime (see
+# warp/THIRD-PARTY-NOTICES.md). Daily, this finds the latest release of each
+# helper, reads the published checksums, runs the binaries once on the runner,
+# rewrites the pins, opens a PR and arms auto-merge.
 #
 # GitHub merges the PR once the required checks pass and the review bot
 # approves the head commit (see the warp ruleset). The merge is a push to warp
 # touching src/, which triggers release.yaml to publish a build with the new
-# pins. The steps authenticate with the AUTOUPDATE_TOKEN personal access token,
-# so the PR runs CI and the merge triggers the release workflow; the built-in
-# token does neither.
+# pins. The steps use the AUTOUPDATE_TOKEN personal access token, so the PR runs
+# CI and the merge triggers the release workflow; the built-in token does
+# neither.
 #
 # Helpers tracked, pinned for both architectures the fork ships (x86_64 and
 # arm64):
@@ -118,10 +118,9 @@ jobs:
             printf '%s' "$sha"
           }
 
-          # Both helpers are pinned for the two architectures the fork ships:
-          # x86_64 (desktop) and arm64 (headless). The checksums come
-          # from each release's published checksums.txt and are pinned exactly as
-          # warpengine.cpp verifies them at runtime.
+          # Both helpers are pinned for x86_64 (desktop) and arm64 (headless).
+          # The checksums come from each release's published checksums.txt and
+          # are pinned as warpengine.cpp verifies them at runtime.
 
           # wgcf: the release asset is the binary itself, one per architecture.
           curl -fsSL "https://github.com/ViRb3/wgcf/releases/download/${wgcf_tag}/checksums.txt" -o "${work}/wgcf.sums"
@@ -151,7 +150,7 @@ jobs:
 
           # Smoke-test the binaries that match this runner (amd64): the downloads
           # are already verified, so this only catches a release whose layout or
-          # ABI changed. The arm64 assets are pinned by checksum here and are
+          # ABI changed. The arm64 assets are pinned by checksum here and
           # exercised by the arm64 release build.
           chmod +x "${work}/wgcf.amd64"
           "${work}/wgcf.amd64" help >/dev/null 2>&1 \

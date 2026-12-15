@@ -1,7 +1,7 @@
 name: Cancel closed PR runs
 
-# Stops CI that is still queued or running for a pull request that has just
-# been closed or merged, so it does not burn minutes or fail on a deleted branch.
+# Cancels queued or running CI for a PR that was just closed or merged, to save
+# minutes and avoid failures on a deleted branch.
 
 on:
   pull_request:

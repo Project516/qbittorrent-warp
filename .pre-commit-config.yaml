@@ -24,6 +24,13 @@ repos:
         language: script
         files: ^src/webui/www/translations/.+\.ts$
 
+      - id: check-warp-fork
+        name: Check fork files (warp/lint.py)
+        entry: warp/lint.py
+        language: script
+        pass_filenames: false
+        always_run: true
+
   - repo: https://github.com/pre-commit/pre-commit-hooks.git
     rev: v6.0.0
     hooks:

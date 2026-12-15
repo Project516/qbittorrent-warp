@@ -23,10 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The fork ships only libtorrent 2.0.11 (see release.yaml); the 1.2.20 leg
-        # was upstream back-compat coverage the fork does not build against, so it
-        # is dropped. GUI=ON/OFF stays to keep both the GUI and the nox build of
-        # the fork's base-layer WARP code compiling.
+        # The fork ships only libtorrent 2.0.11 (see release.yaml), so upstream's
+        # 1.2 leg is left out. GUI=ON/OFF keeps both the GUI and the nox build of
+        # the fork's WARP code compiling.
         libtorrent:
           - version: "2.0.11"
             boost_major_version: "1"

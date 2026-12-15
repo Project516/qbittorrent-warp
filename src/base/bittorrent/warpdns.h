@@ -40,8 +40,8 @@ namespace BitTorrent::Warp
     public:
         explicit BootstrapResolver(QObject *parent = nullptr);
 
-        // nodes is libtorrent's "host:port, host:port" format. Retries, waiting
-        // 1 to 8 minutes, until at least one node resolves.
+        // nodes is libtorrent's "host:port, host:port" format. Retries with
+        // backoff until at least one node resolves.
         void resolve(const QString &nodes);
 
         // "ip:port,ip:port", or empty until a resolve succeeds.

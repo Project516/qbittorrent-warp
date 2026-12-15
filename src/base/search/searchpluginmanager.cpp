@@ -447,7 +447,7 @@ void SearchPluginManager::applyProxySettings()
     const QString SOCKS_PROXY = u"qbt_socks_proxy"_s;
 
     // WARP fork: search plugins always use the tunnel.
-    if (BitTorrent::Warp::routeAppTrafficThroughSocks())
+    if (BitTorrent::Warp::isEnforced())
     {
         for (const QString &name : {HTTP_PROXY, HTTPS_PROXY, u"all_proxy"_s, u"HTTP_PROXY"_s, u"HTTPS_PROXY"_s, u"ALL_PROXY"_s})
             m_proxyEnv.remove(name);
