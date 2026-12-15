@@ -42,6 +42,8 @@ concurrency:
 jobs:
   prepare:
     name: Compute version
+    # Only warp is released; a manual run from another branch does nothing.
+    if: github.ref == 'refs/heads/warp'
     runs-on: ubuntu-latest
     outputs:
       skip: ${{ steps.calc.outputs.skip }}
@@ -50,10 +52,12 @@ jobs:
       build: ${{ steps.calc.outputs.build }}
       sha: ${{ steps.calc.outputs.sha }}
     steps:
-      - name: Checkout the warp branch
+      # The triggering commit, so the attestation names the commit that was
+      # built.
+      - name: Checkout the released commit
         uses: actions/checkout@v7
         with:
-          ref: warp
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -100,7 +104,9 @@ jobs:
     if: needs.prepare.outputs.skip != 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      attestations: write  # store the build provenance attestation
+      contents: write  # create the release and upload assets
+      id-token: write  # sign the attestation with Sigstore
 
     env:
       boost_path: "${{ github.workspace }}/../boost"
@@ -252,6 +258,11 @@ jobs:
           sha256sum "${zip}" > SHA256SUMS
           cat SHA256SUMS
 
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: qBittorrent-WARP-*-x86_64.AppImage.zip
+
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
@@ -277,7 +288,7 @@ jobs:
             echo "* \`${zip}\` - desktop build with the full graphical interface, for"
             echo "  64-bit Linux PCs (x86_64)."
             echo "* \`${nox_zip}\` - headless build (qbittorrent-nox) for 64-bit ARM"
-            echo "  boards such as the Raspberry Pi. It has no graphical interface and is"
+            echo "  boards. It has no graphical interface and is"
             echo "  used through its Web UI in a browser. The arm64 asset is attached a few"
             echo "  minutes after the release first appears."
             echo
@@ -294,13 +305,13 @@ jobs:
             echo "file. Nothing is written to system locations. Verify the download against"
             echo "\`SHA256SUMS\` if you wish."
             echo
-            echo "### Headless / Raspberry Pi"
+            echo "### Headless ARM build"
             echo "The aarch64 build serves the Web UI on port 8080. Install \`libfuse2\`"
             echo "(\`sudo apt install libfuse2\`) or run with \`--appimage-extract-and-run\`,"
             echo "and pass \`--confirm-legal-notice\` the first time so it does not wait for"
             echo "input. On first start it prints a randomly generated Web UI password to"
-            echo "the log; read it there, browse to \`http://<pi-ip>:8080\` and change it."
-            echo "See [warp/README.md](https://github.com/Project516/qbittorrent-warp/blob/warp/warp/README.md#headless-raspberry-pi)"
+            echo "the log; read it there, browse to \`http://<board-ip>:8080\` and change it."
+            echo "See [warp/README.md](https://github.com/Project516/qbittorrent-warp/blob/warp/warp/README.md#headless-arm-build)"
             echo "for running it as a service."
             echo
             echo "Bundled helper licenses and pinned versions are listed in"
@@ -320,13 +331,15 @@ jobs:
     # Runs after the x86_64 release exists and attaches the headless arm64
     # AppImage to it, so a failure here can never block or undo the desktop
     # release: re-run this job alone to add the arm64 asset later. The binary is
-    # qbittorrent-nox, built for aarch64 (Raspberry Pi and other 64-bit ARM
+    # qbittorrent-nox, built for aarch64 (64-bit ARM
     # boards) and driven entirely through its Web UI.
     needs: [prepare, release]
     if: needs.prepare.outputs.skip != 'true'
     runs-on: ubuntu-24.04-arm
     permissions:
-      contents: write
+      attestations: write  # store the build provenance attestation
+      contents: write  # create the release and upload assets
+      id-token: write  # sign the attestation with Sigstore
 
     env:
       boost_path: "${{ github.workspace }}/../boost"
@@ -504,6 +517,11 @@ jobs:
           zip="${appimage}.zip"
           zip -j "${zip}" "${appimage}"
           echo "asset_zip=${zip}" >> "$GITHUB_ENV"
+
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ env.asset_zip }}
 
       - name: Attach to the release
         env:

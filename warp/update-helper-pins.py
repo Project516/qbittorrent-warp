@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Rewrites the pinned WARP engine helper versions, download URLs and SHA-256
 # sums in src/base/bittorrent/warpengine.cpp and warp/THIRD-PARTY-NOTICES.md.
-# The fork ships an x86_64 desktop build and an arm64 build (the headless
-# Raspberry Pi release), so each helper is pinned for both architectures.
+# The fork ships an x86_64 desktop build and a headless arm64
+# build, so each helper is pinned for both architectures.
 #
 # Run from the repository root. The new values are read from the environment:
 #   WGCF_TAG WGCF_VER WGCF_SHA_AMD64 WGCF_SHA_ARM64

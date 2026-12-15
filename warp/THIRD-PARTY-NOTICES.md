@@ -9,8 +9,8 @@ against a hard-coded SHA-256 before it is executed (see
 src/base/bittorrent/warpengine.cpp). The downloads are stored in the portable
 profile directory and reused on later runs.
 
-The fork ships an x86_64 desktop build and an arm64 build (the headless
-Raspberry Pi release), so each tool is pinned for both architectures and the
+The fork ships an x86_64 desktop build and a headless arm64
+build, so each tool is pinned for both architectures and the
 matching asset is chosen at runtime.
 
 To update a tool, bump its version, download URLs and checksums together; the
