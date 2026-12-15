@@ -42,6 +42,8 @@ concurrency:
 jobs:
   prepare:
     name: Compute version
+    # Only warp is released; a manual run from another branch does nothing.
+    if: github.ref == 'refs/heads/warp'
     runs-on: ubuntu-latest
     outputs:
       skip: ${{ steps.calc.outputs.skip }}
@@ -50,12 +52,12 @@ jobs:
       build: ${{ steps.calc.outputs.build }}
       sha: ${{ steps.calc.outputs.sha }}
     steps:
-      # A push builds the commit it pushed, so the attestation names the commit
-      # that was built. A manual run builds the warp tip.
+      # The triggering commit, so the attestation names the commit that was
+      # built.
       - name: Checkout the released commit
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event_name == 'push' && github.sha || 'warp' }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
