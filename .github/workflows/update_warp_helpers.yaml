@@ -119,7 +119,7 @@ jobs:
           }
 
           # Both helpers are pinned for the two architectures the fork ships:
-          # x86_64 (desktop) and arm64 (headless Raspberry Pi). The checksums come
+          # x86_64 (desktop) and arm64 (headless). The checksums come
           # from each release's published checksums.txt and are pinned exactly as
           # warpengine.cpp verifies them at runtime.
 

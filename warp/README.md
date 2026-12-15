@@ -91,18 +91,18 @@ them. The log shows the progress:
 
 Until the tunnel reports reachable the kill switch keeps all transfers paused.
 
-### Headless Raspberry Pi
+### Headless ARM build
 
 The `aarch64` AppImage on the Releases page is the headless build
 (`qbittorrent-nox`). It has no graphical interface and is controlled through its
-Web UI in a browser, which suits a Raspberry Pi or any 64-bit ARM board running a
-64-bit operating system. Everything else, the WARP tunnel, the kill switch and
+Web UI in a browser, which suits any 64-bit ARM board running a 64-bit operating
+system. Everything else, the WARP tunnel, the kill switch and
 the portable `profile` folder, works exactly as on the desktop build.
 
 AppImages need FUSE. Install it once with `sudo apt install libfuse2`, or run the
 AppImage with `--appimage-extract-and-run` to skip the dependency.
 
-Download the `aarch64` zip onto the Pi, extract it and start it. Pass
+Download the `aarch64` zip onto the board, extract it and start it. Pass
 `--confirm-legal-notice` so it does not wait for keyboard input on a machine you
 reach over SSH:
 
@@ -120,7 +120,7 @@ randomly generated password for the `admin` account to its log:
 ******** Information: A temporary password is provided for this session: <password>
 ```
 
-Browse to `http://<pi-ip>:8080`, sign in with that password, then set your own
+Browse to `http://<board-ip>:8080`, sign in with that password, then set your own
 under Tools, Options, Web UI. Give it a minute on first run while it downloads
 and verifies the engine helpers and brings the tunnel up; until then the kill
 switch keeps transfers paused.
@@ -145,9 +145,9 @@ After=network-online.target nss-lookup.target
 
 [Service]
 Type=simple
-User=pi
-WorkingDirectory=/home/pi/qbittorrent-warp
-ExecStart=/home/pi/qbittorrent-warp/qBittorrent-WARP.AppImage --confirm-legal-notice
+User=youruser
+WorkingDirectory=/home/youruser/qbittorrent-warp
+ExecStart=/home/youruser/qbittorrent-warp/qBittorrent-WARP.AppImage --confirm-legal-notice
 Restart=on-failure
 TimeoutStopSec=1800
 KillMode=mixed

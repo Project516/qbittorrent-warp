@@ -61,10 +61,9 @@ namespace
     // downloaded from their official GitHub releases on first run and verified
     // against these SHA-256 sums before they are ever executed. The matching
     // asset is chosen at runtime from QSysInfo::currentCpuArchitecture(): the
-    // x86_64 desktop build and the arm64 build (used by the headless Raspberry
-    // Pi release) each fetch their own binary. Bump the version, URLs and
-    // checksums together when updating; the sums come from each release's
-    // published checksums.txt.
+    // x86_64 desktop build and the headless arm64 build each fetch their own
+    // binary. Bump the version, URLs and checksums together when updating; the
+    // sums come from each release's published checksums.txt.
     //
     // wgcf 2.3.1 - MIT - https://github.com/ViRb3/wgcf
     const QString WGCF_URL_AMD64 =
