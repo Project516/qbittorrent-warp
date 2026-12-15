@@ -3688,7 +3688,10 @@ QStringList SessionImpl::getListeningIPs() const
     if (!networkIFace.isValid())
     {
         qDebug("Invalid network interface: %s", qUtf8Printable(ifaceName));
-        LogMsg(tr("The configured network interface is invalid. Interface: \"%1\"").arg(ifaceName), Log::CRITICAL);
+        // WARP fork: SOCKS5 mode binds to the missing interface on purpose, so
+        // nothing can leave outside the proxy. Only report it in other modes.
+        if (!Warp::isEnforced() || (Warp::mode() != Warp::Mode::Socks5))
+            LogMsg(tr("The configured network interface is invalid. Interface: \"%1\"").arg(ifaceName), Log::CRITICAL);
         IPs.append(ifaceName);
         return IPs;
     }

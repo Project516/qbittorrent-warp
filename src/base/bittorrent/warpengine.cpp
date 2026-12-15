@@ -25,6 +25,7 @@
 
 #include <QByteArray>
 #include <QCryptographicHash>
+#include <QDeadlineTimer>
 #include <QEventLoop>
 #include <QFile>
 #include <QNetworkAccessManager>
@@ -443,6 +444,17 @@ namespace BitTorrent::Warp
 
         m_proxyUptime.start();
         m_proxy->start(m_wireproxy.toString(), {u"-c"_s, m_wireproxyConf.toString()});
+        // Hold startup until the SOCKS5 port opens, so the session does not start
+        // with the kill switch engaged.
+        if (m_proxy->waitForStarted(5000))
+        {
+            const QDeadlineTimer deadline {5s};
+            while (!Warp::isSocksReachable() && !deadline.hasExpired())
+            {
+                if ((m_proxy->state() == QProcess::NotRunning) || m_proxy->waitForFinished(100))
+                    break;
+            }
+        }
         LogMsg(tr("[WARP] Userspace WARP tunnel engine started; SOCKS5 on %1:%2.")
             .arg(Warp::socksHost(), QString::number(Warp::socksPort())), Log::INFO);
 
