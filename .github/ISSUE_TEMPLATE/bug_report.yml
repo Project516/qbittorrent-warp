@@ -20,6 +20,7 @@ body:
       options:
         - x86_64 desktop (GUI)
         - aarch64 headless (qbittorrent-nox)
+        - Built from source
     validations:
       required: true
 
@@ -50,7 +51,7 @@ body:
     attributes:
       label: "[WARP] log lines"
       description: |
-        The lines starting with `[WARP]` from `profile/qBittorrent/data/logs/qbittorrent.log`, beside the AppImage. Remove anything private first.
+        The lines containing `[WARP]` from `profile/qBittorrent/data/logs/qbittorrent.log`, beside the AppImage. Remove anything private first.
       render: text
     validations:
       required: false
