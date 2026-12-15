@@ -16,8 +16,10 @@ FORK_CODE_GLOBS = ["src/base/bittorrent/warp*.h", "src/base/bittorrent/warp*.cpp
 FORK_WORKFLOWS = ["auto_merge_dependabot", "auto_update", "build_wireproxy", "cancel_closed_pr",
                   "release", "update_appimage_tools", "update_warp_helpers"]
 
-# The warp-merge-gate ruleset waits on these job names.
-REQUIRED_JOBS = ["Check", "Build result"]
+# The warp-merge-gate ruleset waits on these job names. Other workflows also
+# have a "Check" job, so match the file too.
+REQUIRED_JOBS = {"ci_file_health.yaml": "Check", "ci_ubuntu.yaml": "Build result"}
+REPO_BLOB = re.compile(r"github\.com/Project516/qbittorrent-warp/blob/warp/([^\s)#\"']+)(?:#([\w-]+))?")
 
 DASHES = re.compile("[\u2013\u2014]")
 HISTORY = re.compile(r"used\sto\sbe|was\schanged\sto|before\sthis\schange", re.I)
@@ -143,17 +145,29 @@ def check_pins():
 
 
 def check_required_jobs():
-    names = set()
-    for workflow in tracked([".github/workflows/*.yaml", ".github/workflows/*.yml"]):
-        names.update(re.findall(r"^    name:\s*(.+?)\s*$", workflow.read_text(encoding="utf-8"), re.M))
-    for job in REQUIRED_JOBS:
-        if job not in names:
-            errors.append(f".github/workflows: no job named '{job}'; the merge ruleset requires it")
+    for name, job in REQUIRED_JOBS.items():
+        workflow = ROOT / ".github/workflows" / name
+        text = workflow.read_text(encoding="utf-8") if workflow.is_file() else ""
+        if job not in re.findall(r"^    name:\s*(.+?)\s*$", text, re.M):
+            errors.append(f".github/workflows/{name}: no job named '{job}'; the merge ruleset requires it")
+
+
+def check_repo_links(path):
+    """Links into this repo's default branch, such as the ones in published release notes."""
+    text = path.read_text(encoding="utf-8")
+    for link in REPO_BLOB.finditer(text):
+        number = text.count("\n", 0, link.start()) + 1
+        dest = ROOT / link.group(1)
+        if not dest.exists():
+            fail(path, number, f"broken link to '{link.group(1)}'")
+        elif link.group(2) and dest.suffix == ".md" and link.group(2) not in anchors(dest):
+            fail(path, number, f"no heading for '#{link.group(2)}' in {link.group(1)}")
 
 
 def main():
     for path in fork_files():
         check_text(path)
+        check_repo_links(path)
     for path in fork_docs():
         check_doc(path)
     check_hooks()
