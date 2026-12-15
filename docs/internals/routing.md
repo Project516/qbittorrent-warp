@@ -18,12 +18,13 @@ the engine never creates, so libtorrent listens on no real network card. The
 ## Locked settings
 
 `SessionImpl::applyWarpProxy` runs last in `loadLTSettings`, so it overrides
-the user's values. The getters for Local Service Discovery, anonymous mode and
-the network interface report the enforced value, so the GUI and the Web UI show
-what is in effect. The interface setters ignore changes. The LSD and anonymous
-mode setters still store the user's value, which takes effect only when
-enforcement is off. `enablePortMapping` returns early, because the port
-forwarder would turn UPnP and NAT-PMP back on.
+the user's values. The getters for Local Service Discovery, anonymous mode, the
+network interface and "Resolve peer host names" report the enforced value, so
+the GUI and the Web UI show what is in effect. The interface setters ignore
+changes. The other setters still store the user's value, which takes effect
+only when enforcement is off. Peer host names stay off because the lookups go
+to the system resolver, outside the tunnel. `enablePortMapping` returns early,
+because the port forwarder would turn UPnP and NAT-PMP back on.
 
 ## Kill switch and user pause
 
@@ -48,6 +49,7 @@ enforcement:
 * `Net::DownloadManager`: torrents added by URL, RSS, the GeoIP database, the
   update check and search plugin installs.
 * `HtmlBrowser`: images in RSS articles.
+* `Net::SMTPClient`: email notifications.
 * Search plugins: the `qbt_socks_proxy` environment variable, and a patch in
   `nova3/helpers.py` so `socket.create_connection` resolves through the proxy.
 

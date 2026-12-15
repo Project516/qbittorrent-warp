@@ -47,7 +47,7 @@ It does not do these things:
 flowchart LR
     subgraph app["qBittorrent-WARP (one process tree, no root)"]
         lt["libtorrent: peers, trackers, DHT, UDP trackers"]
-        http["App HTTP: torrent URLs, RSS, search plugins"]
+        http["App traffic: torrent URLs, RSS, search plugins, email"]
         ks["Kill switch: pauses transfers while the tunnel is down"]
         wp["wireproxy: SOCKS5 on 127.0.0.1:40000, userspace WireGuard"]
     end
@@ -58,9 +58,9 @@ flowchart LR
     cf --> net["Peers and trackers"]
 ```
 
-UPnP, NAT-PMP, Local Service Discovery and uTP are off, and anonymous mode is
-on. These settings and the proxy are locked: the GUI, the Web UI and the
-configuration file cannot change them. If the tunnel drops, connections fail
+UPnP, NAT-PMP, Local Service Discovery, uTP and peer host name lookups are off,
+and anonymous mode is on. These settings and the proxy are locked: the GUI, the
+Web UI and the configuration file cannot change them. If the tunnel drops, connections fail
 instead of falling back to a direct route.
 
 ## Compared with other setups

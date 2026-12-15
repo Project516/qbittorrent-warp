@@ -41,6 +41,7 @@
 #include <QSettings>
 #include <QTime>
 
+#include "base/bittorrent/warpconfig.h"
 #include "algorithm.h"
 #include "global.h"
 #include "path.h"
@@ -1415,12 +1416,16 @@ void Preferences::resolvePeerCountries(const bool resolve)
 
 bool Preferences::resolvePeerHostNames() const
 {
+    // WARP fork: the lookups use the system resolver outside the tunnel and
+    // name the peers the client talks to.
+    if (BitTorrent::Warp::isEnforced())
+        return false;
     return value(u"Preferences/Connection/ResolvePeerHostNames"_s, false);
 }
 
 void Preferences::resolvePeerHostNames(const bool resolve)
 {
-    if (resolve == resolvePeerHostNames())
+    if (resolve == value(u"Preferences/Connection/ResolvePeerHostNames"_s, false))
         return;
 
     setValue(u"Preferences/Connection/ResolvePeerHostNames"_s, resolve);

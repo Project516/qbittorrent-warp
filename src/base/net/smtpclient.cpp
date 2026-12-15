@@ -39,6 +39,7 @@
 #include <QHostInfo>
 #include <QSslSocket>
 
+#include "base/bittorrent/warpconfig.h"
 #include "base/global.h"
 #include "base/logger.h"
 #include "base/preferences.h"
@@ -195,6 +196,9 @@ Net::SMTPClient::SMTPClient(const QString &sender, const QStringList &recipients
     , m_recipientsIterator {m_recipients}
 {
     m_socket = new QSslSocket(this);
+    // WARP fork: send mail through the tunnel.
+    if (BitTorrent::Warp::isEnforced())
+        m_socket->setProxy(BitTorrent::Warp::socksProxy());
 
     connect(m_socket, &QIODevice::readyRead, this, &SMTPClient::readyRead);
     connect(m_socket, &QAbstractSocket::disconnected, this, &QObject::deleteLater);

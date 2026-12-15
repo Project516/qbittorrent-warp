@@ -101,7 +101,8 @@ Most code changes need no doc change. Agents can read the code.
 - `src/base/bittorrent/warpdns.*`: DHT bootstrap resolution through the tunnel.
 - `// WARP fork:` hooks: `sessionimpl.cpp` (routing, kill switch), `application.cpp`
   (portable profile, engine start), `downloadmanager.cpp`, `htmlbrowser.cpp`,
-  `searchpluginmanager.cpp`, `programupdater.cpp` (fork release check).
+  `searchpluginmanager.cpp`, `smtpclient.cpp`, `preferences.cpp` (peer host names),
+  `programupdater.cpp` (fork release check).
 - `warp/`: user guide, notices, maintenance scripts and `lint.py`.
 - `.github/workflows/`: `release.yaml`, `auto_update.yaml`, `build_wireproxy.yaml`
   and the `update_*.yaml` pin bumps are the fork's. The rest are upstream's, with
