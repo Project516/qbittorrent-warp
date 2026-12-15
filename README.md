@@ -125,7 +125,8 @@ gh attestation verify qBittorrent-WARP-*.AppImage.zip \
   NAT-PMP, Local Service Discovery and uTP. It forces anonymous mode on. DHT,
   magnet links and UDP trackers work through the tunnel.
 * Portable: configuration, data, logs and the engine live in a `profile` folder
-  beside the binary, not in system locations.
+  beside the binary, not in system locations. The app falls back to per-user
+  locations only when that folder is missing and the directory is read-only.
 
 See [warp/README.md](warp/README.md) for how it works, configuration, verification
 and advanced setups.
