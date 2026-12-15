@@ -9,14 +9,19 @@ tunnel, with no root, no Docker and no change to the system network.
 ## Description
 
 Peer connections, tracker announces, DHT and their DNS go through the tunnel. A
-kill switch pauses all transfers whenever the tunnel is down. The client's own
-HTTP traffic goes through the tunnel too: torrents added by URL, RSS feeds and
-search plugins.
+kill switch pauses all transfers whenever the tunnel is down. In the default
+SOCKS5 mode, the client's own HTTP traffic goes through the tunnel too: torrents
+added by URL, RSS feeds and search plugins. A search plugin that starts its own
+program, such as `curl`, is not covered. The opt-in interface mode does not
+route the client's HTTP traffic; see
+[Modes and fail-closed behaviour](warp/README.md#modes-and-fail-closed-behaviour).
 
 On first run the app downloads and verifies two helper tools, registers a free
 WARP account and starts a userspace WireGuard tunnel. It needs no shell scripts,
 no root and no system changes. All configuration, data and the engine live in a
-portable `profile` folder beside the AppImage.
+portable `profile` folder beside the AppImage. If that folder is missing and the
+AppImage's directory is read-only, the app uses the normal per-user locations
+instead.
 
 This fork exists for privacy. It is not intended for, and does not condone,
 copyright infringement.
@@ -46,7 +51,7 @@ It does not do these things:
 flowchart LR
     subgraph app["qBittorrent-WARP (one process tree, no root)"]
         lt["libtorrent: peers, trackers, DHT, UDP trackers"]
-        http["App HTTP: torrent URLs, RSS, search plugins"]
+        http["App HTTP in SOCKS5 mode: torrent URLs, RSS, search plugins"]
         ks["Kill switch: pauses transfers while the tunnel is down"]
         wp["wireproxy: SOCKS5 on 127.0.0.1:40000, userspace WireGuard"]
     end
@@ -99,11 +104,14 @@ switch keeps transfers paused. The pins and licenses are listed in
 
 The AppImages are built by the [`release.yaml`](.github/workflows/release.yaml)
 workflow on GitHub Actions from the tagged commit. Each release has a
-`SHA256SUMS` file and a GitHub build provenance attestation. To check that a
-download came from that workflow, run:
+`SHA256SUMS` file. Releases published from December 2026 also have a GitHub
+build provenance attestation. To check that a download came from that workflow,
+run:
 
 ```bash
-gh attestation verify qBittorrent-WARP-*.AppImage.zip --repo Project516/qbittorrent-warp
+gh attestation verify qBittorrent-WARP-*.AppImage.zip \
+    --repo Project516/qbittorrent-warp \
+    --signer-workflow Project516/qbittorrent-warp/.github/workflows/release.yaml
 ```
 
 ## What the fork changes
@@ -133,8 +141,9 @@ self-contained AppImages. Two builds are published:
   graphical interface and is used through its Web UI in a browser. See
   [warp/README.md](warp/README.md#headless-arm-build) for headless setup.
 
-Download the zip for your machine, extract it, make the AppImage executable and
-run it:
+On a desktop, download the `x86_64` zip, extract it, make the AppImage
+executable and run it. For the `aarch64` build, follow the
+[headless setup](warp/README.md#headless-arm-build) instead.
 
 ```bash
 unzip qBittorrent-WARP-*-x86_64.AppImage.zip
@@ -143,7 +152,7 @@ chmod +x qBittorrent-WARP-*-x86_64.AppImage
 ```
 
 Nothing needs to be installed. A `profile` folder is created beside the
-AppImage. To build from source instead, see
+AppImage when its directory is writable. To build from source instead, see
 [warp/README.md](warp/README.md#building-from-source).
 
 To check that the tunnel works, see

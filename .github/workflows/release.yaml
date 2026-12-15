@@ -50,10 +50,12 @@ jobs:
       build: ${{ steps.calc.outputs.build }}
       sha: ${{ steps.calc.outputs.sha }}
     steps:
-      - name: Checkout the warp branch
+      # A push builds the commit it pushed, so the attestation names the commit
+      # that was built. A manual run builds the warp tip.
+      - name: Checkout the released commit
         uses: actions/checkout@v7
         with:
-          ref: warp
+          ref: ${{ github.event_name == 'push' && github.sha || 'warp' }}
           fetch-depth: 0
           persist-credentials: false
 
