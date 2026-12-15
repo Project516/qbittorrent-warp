@@ -1,17 +1,13 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Wiki
-    url: "https://github.com/qbittorrent/qBittorrent/wiki/"
-    about: "Consult the wiki first (especially the FAQ), it might already contain the information you are looking for"
+  - name: User guide
+    url: "https://github.com/Project516/qbittorrent-warp/blob/warp/warp/README.md"
+    about: "Setup, the headless build, environment variables and how to check the tunnel"
 
-  - name: Question
-    url: "https://github.com/qbittorrent/qBittorrent/discussions"
-    about: "Please ask questions related to usage/setup/support/non-issue development discussion in the Discussions section"
+  - name: Security problem
+    url: "https://github.com/Project516/qbittorrent-warp/security/advisories/new"
+    about: "Report traffic that leaves outside the tunnel, or another vulnerability, privately"
 
-  - name: Question
-    url: "http://forum.qbittorrent.org/"
-    about: "Alternatively, ask on the official forum"
-
-  - name: Question
-    url: "https://www.reddit.com/r/qBittorrent/"
-    about: "Alternatively, use the subreddit"
+  - name: Bug that also happens in upstream qBittorrent
+    url: "https://github.com/qbittorrent/qBittorrent/issues"
+    about: "Report it to the qBittorrent team"

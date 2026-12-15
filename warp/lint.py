@@ -9,7 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-FORK_DOCS = ["AGENTS.md", "README.md", ".github/PULL_REQUEST_TEMPLATE.md"]
+FORK_DOCS = ["AGENTS.md", "README.md", "SECURITY.md", "CONTRIBUTING.md",
+             ".github/PULL_REQUEST_TEMPLATE.md"]
 FORK_DOC_GLOBS = ["warp/*.md", "docs/*.md"]
 FORK_CODE_GLOBS = ["src/base/bittorrent/warp*.h", "src/base/bittorrent/warp*.cpp",
                    "warp/*.sh", "warp/*.py"]
