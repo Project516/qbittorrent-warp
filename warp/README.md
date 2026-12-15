@@ -43,7 +43,9 @@ QBT_WARP_DISABLE      1 to disable enforcement entirely (development only)
 ```
 
 The engine's wireproxy listens on the SOCKS5 host and port, and the client
-connects to it there. Change the port to run two copies on one machine. On
+connects to it there. To run two copies on one machine, put each AppImage in
+its own directory, so each gets its own profile, and give each its own SOCKS
+port. Copies that serve the Web UI also need their own `--webui-port`. On
 start-up the log shows a line beginning with `[WARP]` with the active
 configuration.
 
