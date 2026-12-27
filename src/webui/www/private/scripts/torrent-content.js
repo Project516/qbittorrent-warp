@@ -111,7 +111,7 @@ window.qBittorrent.TorrentContent ??= (() => {
 
         const checkbox = e.target;
         const priority = checkbox.checked ? FilePriority.Normal : FilePriority.Ignored;
-        const id = checkbox.getAttribute("data-id");
+        const id = Number(checkbox.getAttribute("data-id"));
         const fileId = Number(checkbox.getAttribute("data-file-id"));
 
         const rows = getAllChildren(id, fileId);
@@ -123,7 +123,7 @@ window.qBittorrent.TorrentContent ??= (() => {
     const fileComboboxChanged = (e) => {
         const combobox = e.target;
         const priority = combobox.value;
-        const id = combobox.getAttribute("data-id");
+        const id = Number(combobox.getAttribute("data-id"));
         const fileId = Number(combobox.getAttribute("data-file-id"));
 
         const rows = getAllChildren(id, fileId);
@@ -211,7 +211,7 @@ window.qBittorrent.TorrentContent ??= (() => {
     };
 
     const getComboboxPriority = (id) => {
-        const node = torrentFilesTable.getNode(id.toString());
+        const node = torrentFilesTable.getNode(id);
         return normalizePriority(node.priority);
     };
 
@@ -264,7 +264,7 @@ window.qBittorrent.TorrentContent ??= (() => {
             onFilePriorityChanged(fileIds, priority);
 
         const nodes = ids.map((id) => {
-            const node = torrentFilesTable.getNode(id.toString());
+            const node = torrentFilesTable.getNode(id);
             node.priority = priority;
             node.checked = triStateFromPriority(priority);
             return node;
@@ -438,7 +438,7 @@ window.qBittorrent.TorrentContent ??= (() => {
 
         const currentComboboxPriority = getComboboxPriority(parent.rowId);
         if ((currentCheckboxState !== desiredCheckboxState) || (currentComboboxPriority !== desiredComboboxPriority)) {
-            const node = torrentFilesTable.getNode(parent.rowId.toString());
+            const node = torrentFilesTable.getNode(parent.rowId);
             node.priority = desiredComboboxPriority;
             node.checked = desiredCheckboxState;
 

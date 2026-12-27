@@ -2712,7 +2712,7 @@ window.qBittorrent.DynamicTable ??= (() => {
                     collapseIcon.src = "images/go-down.svg";
                     collapseIcon.className = "filesTableCollapseIcon";
                     collapseIcon.addEventListener("click", (e) => {
-                        const id = collapseIcon.dataset.id;
+                        const id = Number(collapseIcon.dataset.id);
                         const node = that.getNode(id);
                         if (node !== null) {
                             if (that.isCollapsed(node.rowId))
@@ -3075,11 +3075,11 @@ window.qBittorrent.DynamicTable ??= (() => {
                             ids.push(targetId);
                         }
                         for (const id of ids) {
-                            const node = that.getNode(id);
+                            const node = that.getNode(Number(id));
                             node.checked = e.target.checked ? TriState.Checked : TriState.Unchecked;
                         }
                         that.updateHeaderCheckbox();
-                        that.onRowSelectionChange(that.getNode(targetId));
+                        that.onRowSelectionChange(that.getNode(Number(targetId)));
                         that.prevCheckboxNum = targetId;
                     });
                     checkbox.indeterminate = false;

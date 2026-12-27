@@ -85,9 +85,12 @@ window.qBittorrent.FileTree ??= (() => {
             }
         }
 
+        /**
+         * Returns the node for `rowId`. Caller sites pass `rowId` as a number, not a string.
+         * @param {number} rowId
+         */
         getNode(rowId) {
-            // TODO: enforce caller sites to pass `rowId` as number and not string
-            const value = this.#nodeMap[Number(rowId)];
+            const value = this.#nodeMap[rowId];
             return (value !== undefined) ? value : null;
         }
 
